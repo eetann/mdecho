@@ -1,0 +1,85 @@
+<!doctype html>
+<!--
+  mdechoのHTML対応の確認用サンプル。
+  `bun run start examples/html/report.html` で開き、要素をダブルクリックしてコメントを付けてみる。
+  外部CSS・外部JS・JSで作る要素・100vhのセクション・grid・表・details・
+  別のHTMLやMarkdownへのリンク・ページ末尾の要素を一通り含めてある。
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>2026年 売上レポート</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <section class="hero">
+      <div>
+        <h1>2026年 売上レポート</h1>
+        <p>スクロールして本文へ</p>
+      </div>
+    </section>
+
+    <main>
+      <h2>概要</h2>
+      <p>今期の売上は前年比 <strong>+12%</strong> でした。</p>
+      <p>
+        特に第3四半期の伸びが大きく、新プランの投入が効いています。
+        この段落は複数行にまたがるので、コメントの範囲も複数行になります。
+      </p>
+
+      <div class="grid">
+        <div class="card">
+          <h3>四半期ごとの売上</h3>
+          <div id="chart"></div>
+        </div>
+        <div class="card">
+          <h3>メモ</h3>
+          <button id="toggle-note" type="button">補足を出し入れ</button>
+          <p id="note" hidden>補足: Q4は在庫不足で伸び悩みました。</p>
+        </div>
+      </div>
+
+      <h2>地域別</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>地域</th>
+            <th>売上</th>
+            <th>前年比</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>東日本</td>
+            <td>1.2億円</td>
+            <td>+8%</td>
+          </tr>
+          <tr>
+            <td>西日本</td>
+            <td>0.9億円</td>
+            <td>+18%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <details>
+        <summary>集計方法</summary>
+        <p>受注ベースで集計し、返品は翌月に差し引いています。</p>
+      </details>
+
+      <h2>関連</h2>
+      <ul>
+        <li><a href="./appendix.html">付録(別のHTML)</a></li>
+        <li><a href="../list-nesting.md">Markdownのサンプル</a></li>
+        <li><a href="#chart">ページ内リンク(グラフへ)</a></li>
+      </ul>
+    </main>
+
+    <footer>
+      <p>ページ末尾の要素。ここにコメントしてもエディタが見切れないこと。</p>
+    </footer>
+
+    <script src="./chart.js"></script>
+  </body>
+</html>
