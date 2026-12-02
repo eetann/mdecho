@@ -26,6 +26,7 @@ if (window.top && window.top !== window.self) {
 createRoot(rootEl).render(
   data.kind === "html" ? (
     <HtmlApp
+      frameSrc={data.frameSrc ?? `${location.pathname}?mdecho-frame=1`}
       source={data.source}
       filePath={data.filePath}
       relPath={data.relPath}

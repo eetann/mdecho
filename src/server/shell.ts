@@ -60,6 +60,11 @@ export type DocKind = "markdown" | "html";
 
 export interface ShellData {
   kind: DocKind;
+  /**
+   * HTMLのとき、iframeに読み込ませるURL。ファイルの本来のパスに置くことで、HTML中の相対パスが
+   * 正しく解決される(エントリは`/`でも開けるが、そこを基準にすると`./style.css`が`/style.css`になる)。
+   */
+  frameSrc?: string;
   title: string;
   bodyHtml: string;
   /** Markdownの原文。クライアントがリロードをまたいでコメントの行番号を付け替えるのに使う */
@@ -109,6 +114,7 @@ function toInlineJson(value: unknown): string {
 export function renderShell(clientTemplate: string, data: ShellData): string {
   const {
     kind,
+    frameSrc,
     title,
     bodyHtml,
     source,
@@ -124,7 +130,7 @@ export function renderShell(clientTemplate: string, data: ShellData): string {
   const withData = clientTemplate.replace(
     DATA_SCRIPT_PATTERN,
     (_match, open: string, _oldContent: string, close: string) =>
-      `${open}${toInlineJson({ kind, title, bodyHtml, source, filePath, relPath, entries, settings, changedLines, change, readMode })}${close}`,
+      `${open}${toInlineJson({ kind, frameSrc, title, bodyHtml, source, filePath, relPath, entries, settings, changedLines, change, readMode })}${close}`,
   );
   const withTitle = withData.replace(
     TITLE_TAG_PATTERN,

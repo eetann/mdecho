@@ -15,14 +15,12 @@ import { parseKey } from "./lib/comment-keys.ts";
 import { findAnchorIndex } from "./lib/html-targets.ts";
 import type { EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
 
-/** src/server/shell.tsのHTML_FRAME_QUERYと対応する */
-const HTML_FRAME_QUERY = "mdecho-frame";
-
 /**
  * HTMLファイルを開いたときの画面。HTMLはiframeにそのまま表示してレンダリングを任せ、
  * 右の余白にコメントを並べる。Markdownと違い、行番号のガターや目次は出さない。
  */
 export function HtmlApp({
+  frameSrc,
   source,
   filePath,
   relPath,
@@ -31,6 +29,8 @@ export function HtmlApp({
   change,
   cliReadMode,
 }: {
+  /** iframeに読み込ませるURL。HTML中の相対パスが解決できるよう、ファイル本来のパスになっている */
+  frameSrc: string;
   source: string;
   filePath: string;
   relPath: string;
@@ -79,8 +79,6 @@ export function HtmlApp({
     frame.clearSelection();
     commentsApi.openEditor(selected.startLine, selected.endLine, 0, selected.text);
   }
-
-  const frameSrc = `${location.pathname}?${HTML_FRAME_QUERY}=1`;
 
   return (
     <>

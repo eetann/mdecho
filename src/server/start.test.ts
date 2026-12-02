@@ -811,4 +811,19 @@ describe("startServer", () => {
     }
     expect((await fetch(new URL("/data.json", running.url))).status).toBe(404);
   });
+
+  test("サブディレクトリのHTMLを`/`で開いても、iframeはファイル本来のパスから読む", async () => {
+    dir = await mkdtemp(join(tmpdir(), "mdecho-test-"));
+    await $`git init -q ${dir}`;
+    await mkdir(join(dir, "docs"));
+    const filePath = join(dir, "docs", "report.html");
+    await writeFile(filePath, "<link rel=stylesheet href=./style.css><p>x</p>");
+
+    running = await startServer([filePath], { lineBreakOverride: NO_SPLIT, cwd: dir });
+
+    const data = readInitialData(await (await fetch(running.url)).text()) as unknown as {
+      frameSrc: string;
+    };
+    expect(data.frameSrc).toBe("/docs/report.html?mdecho-frame=1");
+  });
 });

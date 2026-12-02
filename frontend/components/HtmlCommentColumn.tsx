@@ -1,8 +1,16 @@
-import { type WheelEvent, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import {
+  type WheelEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "react";
 import type { PendingQuote } from "../hooks/useComments.ts";
 import type { HtmlTarget } from "../hooks/useHtmlFrame.ts";
 import { parseKey } from "../lib/comment-keys.ts";
-import { findAnchorIndex, stackTops } from "../lib/html-targets.ts";
+import { columnOffset, findAnchorIndex, stackTops } from "../lib/html-targets.ts";
 import type { Comment } from "../lib/types.ts";
 import { CommentSlot } from "./CommentSlot.tsx";
 
@@ -12,7 +20,8 @@ const GAP_PX = 8;
  * HTMLの右に置く、コメントの列。各コメントを対象要素の高さに揃えて並べ、
  * 重なるものは下へずらす(Google Docsの余白のコメントと同じ)。
  *
- * iframeの中は独立してスクロールするので、この列もiframeのスクロールに合わせて動かす。
+ * iframeの中は独立してスクロールするので、この列もiframeのスクロールに合わせて動かす
+ * (HTMLの下端からはみ出すコメントの扱いはcolumnOffsetを参照)。
  * 列そのものはoverflow: clipにしてある。hiddenだとエディタにフォーカスしたときブラウザが
  * 列を勝手にスクロールさせ、iframeとの位置がずれる。
  */
@@ -48,7 +57,12 @@ export function HtmlCommentColumn({
   /** コメントを押したとき、その行の要素へカーソルを移す */
   focusLine: (line: number) => void;
 }) {
+  const columnRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
+  /** 一番下のコメントの下端。並べ直すたびに更新し、スクロールのたびに読む */
+  const contentBottomRef = useRef(0);
+  /** 前回並べたときに開いていたエディタ。新しく開いたものだけを見える位置へ寄せるため */
+  const prevEditingRef = useRef<ReadonlySet<string>>(new Set());
   const itemRefs = useRef(new Map<string, HTMLDivElement>());
   const [heightVersion, bumpHeight] = useReducer((v: number) => v + 1, 0);
 
@@ -58,18 +72,33 @@ export function HtmlCommentColumn({
     return Array.from(set).sort((a, b) => parseKey(a).startLine - parseKey(b).startLine);
   }, [comments, editing]);
 
+  /** 列を今のスクロール位置に合わせ、列の中で見せ始める位置を返す */
+  const syncOffset = useCallback((): number => {
+    const win = frameWindow;
+    const inner = innerRef.current;
+    if (!win || !inner) return 0;
+    const root = win.document.documentElement;
+    const offset = columnOffset({
+      scrollY: win.scrollY,
+      maxScroll: Math.max(0, root.scrollHeight - win.innerHeight),
+      columnHeight: columnRef.current?.clientHeight ?? 0,
+      contentBottom: contentBottomRef.current,
+    });
+    inner.style.transform = `translateY(${-offset}px)`;
+    return offset;
+  }, [frameWindow]);
+
   // iframeのスクロールに列を追従させる。毎回Reactを通すと重いので、styleを直に書く。
   useEffect(() => {
     const win = frameWindow;
-    const inner = innerRef.current;
-    if (!win || !inner) return;
+    if (!win) return;
     const sync = () => {
-      inner.style.transform = `translateY(${-win.scrollY}px)`;
+      syncOffset();
     };
     sync();
     win.addEventListener("scroll", sync, { passive: true });
     return () => win.removeEventListener("scroll", sync);
-  }, [frameWindow]);
+  }, [frameWindow, syncOffset]);
 
   // エディタの高さは入力で変わるので、変わったら並べ直す
   useEffect(() => {
@@ -99,8 +128,22 @@ export function HtmlCommentColumn({
       const node = itemRefs.current.get(key);
       if (node) node.style.top = `${tops[index]}px`;
     });
-    inner.style.transform = `translateY(${-win.scrollY}px)`;
-  }, [frameWindow, targets, keys, layoutVersion, heightVersion]);
+    contentBottomRef.current = placed.reduce(
+      (bottom, { height }, index) => Math.max(bottom, (tops[index] ?? 0) + height + GAP_PX),
+      0,
+    );
+    const offset = syncOffset();
+
+    // 開いたばかりのエディタが列の下に見切れていたら、HTMLをスクロールして見せる。
+    // HTMLがそれ以上スクロールできなくても、columnOffsetが一番下でずらすので最後まで見える。
+    const columnHeight = columnRef.current?.clientHeight ?? 0;
+    for (const [index, { key, height }] of placed.entries()) {
+      if (!editing.has(key) || prevEditingRef.current.has(key)) continue;
+      const overflow = (tops[index] ?? 0) + height + GAP_PX - (offset + columnHeight);
+      if (overflow > 0) win.scrollBy({ top: overflow, left: 0 });
+    }
+    prevEditingRef.current = new Set(editing.keys());
+  }, [frameWindow, targets, keys, editing, layoutVersion, heightVersion, syncOffset]);
 
   // 列の上でホイールを回したら、HTMLのほうをスクロールさせる(列は自分ではスクロールしない)
   const handleWheel = (event: WheelEvent) => {
@@ -109,6 +152,7 @@ export function HtmlCommentColumn({
 
   return (
     <div
+      ref={columnRef}
       className="mdecho-html-comment-column relative min-h-0 w-full flex-1 overflow-clip"
       onWheel={handleWheel}
     >

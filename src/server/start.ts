@@ -276,6 +276,7 @@ export async function startServer(
         basename(doc.absPath, extname(doc.absPath));
       const html = renderShell(clientTemplate, {
         kind: isHtml ? "html" : "markdown",
+        frameSrc: isHtml ? `${toUrlPath(doc.root, doc.absPath)}?${HTML_FRAME_QUERY}=1` : undefined,
         title,
         bodyHtml,
         source,

@@ -58,3 +58,30 @@ export function stackTops(
   }
   return tops;
 }
+
+/**
+ * コメントの列を、iframeのスクロールに対してどれだけずらすか(列の中の座標で、見せ始める位置)。
+ *
+ * 基本はiframeのスクロール量と同じにして、コメントを対象要素の高さに揃える。
+ * ただしHTMLの末尾近くの要素に付けたコメント(とそのエディタ)は、HTMLの下端より下へはみ出す。
+ * iframeはそれ以上スクロールできないので、はみ出した分はスクロールの最後の区間で余分にずらし、
+ * 一番下までスクロールしたときに列の最後まで見えるようにする。
+ */
+export function columnOffset({
+  scrollY,
+  maxScroll,
+  columnHeight,
+  contentBottom,
+}: {
+  scrollY: number;
+  /** iframeがスクロールできる最大量 */
+  maxScroll: number;
+  /** 列の見えている高さ */
+  columnHeight: number;
+  /** 一番下のコメントの下端(列の中の座標) */
+  contentBottom: number;
+}): number {
+  const overflow = Math.max(0, contentBottom - (maxScroll + columnHeight));
+  const remaining = Math.max(0, maxScroll - scrollY);
+  return scrollY + Math.max(0, overflow - remaining);
+}

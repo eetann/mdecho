@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findAnchorIndex, pickLineTargets, stackTops } from "./html-targets.ts";
+import { columnOffset, findAnchorIndex, pickLineTargets, stackTops } from "./html-targets.ts";
 
 describe("pickLineTargets", () => {
   test("同じ行で始まる要素は文書順で最初のものだけ残し、行順に並べる", () => {
@@ -54,5 +54,28 @@ describe("stackTops", () => {
         8,
       ),
     ).toEqual([0, 58, 116]);
+  });
+});
+
+describe("columnOffset", () => {
+  const base = { maxScroll: 1000, columnHeight: 500 };
+
+  test("コメントがHTMLの下端に収まっていれば、iframeのスクロール量と同じ", () => {
+    expect(columnOffset({ ...base, scrollY: 300, contentBottom: 1400 })).toBe(300);
+    expect(columnOffset({ ...base, scrollY: 1000, contentBottom: 1500 })).toBe(1000);
+  });
+
+  test("はみ出した分は、スクロールの最後の区間で余分にずらす", () => {
+    // はみ出しは1700 - 1500 = 200
+    expect(columnOffset({ ...base, scrollY: 700, contentBottom: 1700 })).toBe(700);
+    expect(columnOffset({ ...base, scrollY: 900, contentBottom: 1700 })).toBe(1000);
+    // 一番下までスクロールすると、列の最後(1700)がちょうど見える
+    expect(columnOffset({ ...base, scrollY: 1000, contentBottom: 1700 })).toBe(1200);
+  });
+
+  test("スクロールできないHTMLでも、はみ出した分だけずらす", () => {
+    expect(columnOffset({ scrollY: 0, maxScroll: 0, columnHeight: 500, contentBottom: 650 })).toBe(
+      150,
+    );
   });
 });
