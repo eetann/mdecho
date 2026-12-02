@@ -88,6 +88,8 @@ export interface ChangedLineRange {
 }
 
 export interface MdechoInitialData {
+  /** src/server/shell.tsのDocKindと対応する。markdown: 本文を表示、html: iframeにHTMLを表示 */
+  kind: "markdown" | "html";
   title: string;
   bodyHtml: string;
   /** Markdownの原文。リロードをまたいでコメントの行番号を付け替えるのに使う */

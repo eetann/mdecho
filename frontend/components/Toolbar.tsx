@@ -15,7 +15,6 @@ import { useState } from "react";
 import type { ClipboardFormat } from "../../src/config/defaults.ts";
 import type { ThemeMode } from "../../src/styles/theme.ts";
 import { buildClipboardText, type CommentGroup } from "../lib/clipboard-text.ts";
-import { useChangedMarks } from "../hooks/useChangeNavigation.ts";
 import type { ChangedLineRange, EntryFile, FileChange } from "../lib/types.ts";
 import { ChangeNavigator } from "./ChangeNavigator.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -101,9 +100,8 @@ export function Toolbar({
   const isEntry = relPath === entryRelPath;
   const ThemeIcon = THEME_MODE_ICONS[themeMode];
   const ReadModeIcon = readMode ? BookOpen : MessageSquare;
-  const changedMarks = useChangedMarks(changedLines);
   // まるごと新しいファイルは変更が1つの塊なので、行き来する先が無い
-  const canNavigateChanges = change?.status === "modified" && changedMarks.length > 0;
+  const canNavigateChanges = change?.status === "modified" && changedLines.length > 0;
 
   const totalCount = commentGroups.reduce(
     (total, group) => total + Array.from(group.comments).length,
@@ -188,7 +186,7 @@ export function Toolbar({
           <PathCopyIcon className="size-[1.1em]" />
         </button>
       </div>
-      {canNavigateChanges && <ChangeNavigator marks={changedMarks} />}
+      {canNavigateChanges && <ChangeNavigator changedLines={changedLines} />}
       <button
         type="button"
         id="mdecho-copy-button"

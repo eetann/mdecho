@@ -10,6 +10,7 @@ import { DEFAULT_CONFIG, type LineBreakConfig, type MdechoConfig } from "../conf
 import { normalizeConfig, resolveLineBreak } from "../config/load.ts";
 import { defaultConfigFile, isWritableConfigFile, saveConfig } from "../config/save.ts";
 import { diffFile, type FileChange, type FileDiff } from "../git/changed-lines.ts";
+import { annotateHtmlLines, extractHtmlTitle } from "../html/annotate-lines.ts";
 import { extractTitle, renderCommentMarkdown, renderMarkdown } from "../markdown/render.ts";
 import { PACKAGE_ROOT } from "../package-root.ts";
 import { buildFontCss } from "../styles/font.ts";
@@ -19,6 +20,7 @@ import { listSystemFonts } from "../system/fonts.ts";
 import { csrfGuard } from "./csrf.ts";
 import {
   createDocSpace,
+  isHtmlPath,
   isMarkdownPath,
   isRealPathWithinDir,
   resolveDoc,
@@ -27,7 +29,7 @@ import {
 } from "./doc-path.ts";
 import { hostGuard } from "./host-guard.ts";
 import { createLiveReloadHub } from "./live-reload.ts";
-import { type ShellEntry, renderNotFoundPage, renderShell } from "./shell.ts";
+import { HTML_FRAME_QUERY, type ShellEntry, renderNotFoundPage, renderShell } from "./shell.ts";
 import { resolveServableAsset, STATIC_ASSET_HEADERS } from "./static-asset.ts";
 
 /** 行範囲を除いた、一覧やバナーに出す分だけの要約 */
@@ -230,8 +232,9 @@ export async function startServer(
     }
     // `-f`で渡されたファイル自体は拡張子に関わらず扱う(`-f notes.txt`のようなケース)。
     // ユーザーが明示的に指定したファイルなので、ディレクトリ外を指すsymlinkでも開く。
+    const isHtml = isHtmlPath(doc.relPath);
     if (!entryAbsPaths.has(doc.absPath)) {
-      if (!isMarkdownPath(doc.relPath)) {
+      if (!isMarkdownPath(doc.relPath) && !isHtml) {
         return next();
       }
       // ディレクトリの中に置かれた、外を指すsymlink(`link.md -> /etc/passwd`)は
@@ -246,18 +249,33 @@ export async function startServer(
       return next();
     }
 
+    // HTMLはmdechoの画面(シェル)の中のiframeに表示する。iframeはこのURLに目印を付けて読みに来るので、
+    // そのときだけHTML本体を返す。同じパスにしておくと、HTML中の相対パスがそのまま解決できる。
+    if (isHtml && c.req.query(HTML_FRAME_QUERY) !== undefined) {
+      c.header("Cache-Control", "no-store");
+      return c.html(annotateHtmlLines(source));
+    }
+
     try {
-      const bodyHtml = await renderMarkdown(
-        source,
-        resolveLineBreak(currentConfig.lineBreak, lineBreakOverride),
-        {
-          resolveRelativeUrl: (path, kind) =>
-            resolveLinkUrl(doc.root, doc.absPath, path, { mode: currentConfig.link.base, kind }),
-        },
-      );
+      const bodyHtml = isHtml
+        ? ""
+        : await renderMarkdown(
+            source,
+            resolveLineBreak(currentConfig.lineBreak, lineBreakOverride),
+            {
+              resolveRelativeUrl: (path, kind) =>
+                resolveLinkUrl(doc.root, doc.absPath, path, {
+                  mode: currentConfig.link.base,
+                  kind,
+                }),
+            },
+          );
       const diff = await diffOf(doc.absPath);
-      const title = extractTitle(source) ?? basename(doc.absPath, extname(doc.absPath));
+      const title =
+        (isHtml ? extractHtmlTitle(source) : extractTitle(source)) ??
+        basename(doc.absPath, extname(doc.absPath));
       const html = renderShell(clientTemplate, {
+        kind: isHtml ? "html" : "markdown",
         title,
         bodyHtml,
         source,

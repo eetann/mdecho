@@ -3,8 +3,10 @@ import { extname } from "node:path";
 import { type DocSpace, isRealPathWithinDir, resolveDoc } from "./doc-path.ts";
 
 /**
- * 静的配信する拡張子。Markdownから相対パスで読み込めるのは画像だけなので画像に絞る
+ * 静的配信する拡張子。Markdownから相対パスで読み込めるのは画像だけ
  * (生HTMLはレンダリング時に落としているため`<video>`や`<link rel="stylesheet">`は書けない)。
+ * HTMLを開いたときはそのHTMLが読み込むCSS・JS・フォント・音声や動画も要るので、それらも加える。
+ * `.json`は認証情報などが入っていることがあるので加えない。
  *
  * 絞らないと配信範囲(`DocSpace.roots`)の配下が拡張子もdotfileも問わず全部
  * localhostに出てしまう。リポジトリのルートで`mdecho -f ./README.md`を実行すると
@@ -21,6 +23,18 @@ const SERVABLE_ASSET_EXTENSIONS = new Set([
   ".png",
   ".svg",
   ".webp",
+  ".css",
+  ".js",
+  ".mjs",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".mp4",
+  ".webm",
+  ".mp3",
+  ".wav",
+  ".ogg",
 ]);
 
 /**
@@ -31,10 +45,15 @@ const SERVABLE_ASSET_EXTENSIONS = new Set([
  * 隔離されるため、直接開かれてもmdechoのページには触れなくなる。
  * このCSPは画像として読み込むときには効かない(CSPが効くのは文書とワーカーだけ)ので、
  * Markdown中の`![alt](./foo.svg)`はそのまま表示される。
+ *
+ * `Cross-Origin-Resource-Policy`は、他のサイトから`<script src="http://localhost:ポート/x.js">`の
+ * ように読み込まれるのを防ぐ。スクリプトは別オリジンでも読み込めてしまい、中身が定義する
+ * グローバル変数などから内容を覗けるため。
  */
 export const STATIC_ASSET_HEADERS: Record<string, string> = {
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   "X-Content-Type-Options": "nosniff",
+  "Cross-Origin-Resource-Policy": "same-origin",
 };
 
 /** 静的配信の対象とみなす拡張子か */

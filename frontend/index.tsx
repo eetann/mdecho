@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { HtmlApp } from "./HtmlApp.tsx";
 import type { MdechoInitialData } from "./lib/types.ts";
 
 function readInitialData(): MdechoInitialData {
@@ -16,16 +17,34 @@ if (!rootEl) {
   throw new Error("root element not found");
 }
 
+// HTMLの中のリンクやJSでiframeがmdechoの画面へ移ると、画面が入れ子になる。
+// そうなったら外側ごとその画面へ移る。
+if (window.top && window.top !== window.self) {
+  window.top.location.href = location.href;
+}
+
 createRoot(rootEl).render(
-  <App
-    bodyHtml={data.bodyHtml}
-    source={data.source}
-    filePath={data.filePath}
-    relPath={data.relPath}
-    entries={data.entries}
-    settings={data.settings}
-    changedLines={data.changedLines ?? []}
-    change={data.change}
-    cliReadMode={data.readMode ?? false}
-  />,
+  data.kind === "html" ? (
+    <HtmlApp
+      source={data.source}
+      filePath={data.filePath}
+      relPath={data.relPath}
+      entries={data.entries}
+      settings={data.settings}
+      change={data.change}
+      cliReadMode={data.readMode ?? false}
+    />
+  ) : (
+    <App
+      bodyHtml={data.bodyHtml}
+      source={data.source}
+      filePath={data.filePath}
+      relPath={data.relPath}
+      entries={data.entries}
+      settings={data.settings}
+      changedLines={data.changedLines ?? []}
+      change={data.change}
+      cliReadMode={data.readMode ?? false}
+    />
+  ),
 );

@@ -1,9 +1,19 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useChangeNavigation } from "../hooks/useChangeNavigation.ts";
+import { useChangedMarks, useChangeNavigation } from "../hooks/useChangeNavigation.ts";
 import type { ChangedMark } from "../lib/changed-marks.ts";
+import type { ChangedLineRange } from "../lib/types.ts";
 
-/** ツールバーに置く、前後の変更箇所へ飛ぶボタンと、いま何番目の変更にいるかの表示 */
-export function ChangeNavigator({ marks }: { marks: readonly ChangedMark[] }) {
+/**
+ * ツールバーに置く、前後の変更箇所へ飛ぶボタンと、いま何番目の変更にいるかの表示。
+ * 本文のカーソル(useCursorLine)を使うので、Markdownの画面でだけ描画すること。
+ */
+export function ChangeNavigator({ changedLines }: { changedLines: readonly ChangedLineRange[] }) {
+  const marks = useChangedMarks(changedLines);
+  if (marks.length === 0) return null;
+  return <ChangeNavigatorButtons marks={marks} />;
+}
+
+function ChangeNavigatorButtons({ marks }: { marks: readonly ChangedMark[] }) {
   const { position, canJump, jump } = useChangeNavigation(marks);
   const total = marks.length;
   return (

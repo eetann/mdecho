@@ -6,6 +6,7 @@ import type { LinkBaseMode } from "../config/defaults.ts";
 import type { LinkBase, LinkChoice } from "../markdown/link-choices.ts";
 
 const MARKDOWN_EXTENSION_PATTERN = /\.(?:md|markdown)$/i;
+const HTML_EXTENSION_PATTERN = /\.html?$/i;
 
 /**
  * 配信範囲の1単位。`-f`のファイルごとに決まり、同じディレクトリになったものは1つにまとめる。
@@ -58,6 +59,11 @@ export interface ResolvedDoc {
 /** `./foo.md`のようなリンク先をmdechoがレンダリングする対象とみなすか */
 export function isMarkdownPath(path: string): boolean {
   return MARKDOWN_EXTENSION_PATTERN.test(path);
+}
+
+/** HTMLとして開く(iframeに表示してコメントを付ける)ファイルか */
+export function isHtmlPath(path: string): boolean {
+  return HTML_EXTENSION_PATTERN.test(path);
 }
 
 /**

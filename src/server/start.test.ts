@@ -756,4 +756,59 @@ describe("startServer", () => {
     const withoutGit = readInitialData(await (await fetch(running.url)).text());
     expect(withoutGit.changedLines).toBeUndefined();
   });
+
+  test("HTMLはシェルを返し、iframe用のクエリが付いたときだけ行番号付きのHTML本体を返す", async () => {
+    dir = await mkdtemp(join(tmpdir(), "mdecho-test-"));
+    const filePath = join(dir, "report.html");
+    await writeFile(filePath, "<title>レポート</title>\n<p>本文</p>\n");
+
+    running = await startServer([filePath], { lineBreakOverride: NO_SPLIT });
+
+    const shell = await (await fetch(running.url)).text();
+    const data = readInitialData(shell) as unknown as {
+      kind: string;
+      title: string;
+      source: string;
+    };
+    expect(data.kind).toBe("html");
+    expect(data.title).toBe("レポート");
+    expect(data.source).toBe("<title>レポート</title>\n<p>本文</p>\n");
+
+    const frameRes = await fetch(new URL("/report.html?mdecho-frame=1", running.url));
+    expect(frameRes.status).toBe(200);
+    expect(await frameRes.text()).toBe(
+      '<title>レポート</title>\n<p data-mdecho-line="2" data-mdecho-line-end="2">本文</p>\n',
+    );
+  });
+
+  test("Markdownからリンクした.htmlも開ける", async () => {
+    dir = await mkdtemp(join(tmpdir(), "mdecho-test-"));
+    const filePath = join(dir, "doc.md");
+    await writeFile(filePath, "[r](./report.html)\n");
+    await writeFile(join(dir, "report.html"), "<p>x</p>");
+
+    running = await startServer([filePath], { lineBreakOverride: NO_SPLIT });
+
+    const res = await fetch(new URL("/report.html", running.url));
+    expect(res.status).toBe(200);
+    expect((readInitialData(await res.text()) as unknown as { kind: string }).kind).toBe("html");
+  });
+
+  test("HTMLが読み込むCSSとJSは配信し、他サイトからは読めないヘッダを付ける", async () => {
+    dir = await mkdtemp(join(tmpdir(), "mdecho-test-"));
+    const filePath = join(dir, "report.html");
+    await writeFile(filePath, "<link rel=stylesheet href=style.css><script src=app.js></script>");
+    await writeFile(join(dir, "style.css"), "p{}");
+    await writeFile(join(dir, "app.js"), "1");
+    await writeFile(join(dir, "data.json"), "{}");
+
+    running = await startServer([filePath], { lineBreakOverride: NO_SPLIT });
+
+    for (const path of ["/style.css", "/app.js"]) {
+      const res = await fetch(new URL(path, running.url));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cross-origin-resource-policy")).toBe("same-origin");
+    }
+    expect((await fetch(new URL("/data.json", running.url))).status).toBe(404);
+  });
 });

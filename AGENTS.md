@@ -25,6 +25,7 @@ src/
                       defaults.tsは設定モーダルの「デフォルトに戻す」からも使うためfrontend/が読む。
                       node依存(c12やnode:fs)を持ち込まないこと
   git/                git差分からの対象ファイル収集(--git)
+  html/               HTMLファイルを開いたときの前処理(全要素への行番号の付与など)
   markdown/           MarkdownからHTMLへの変換。remark/rehypeプラグインはplugins/配下
   server/             HTTPサーバー、ライブリロード、HTMLシェル、パス解決
   styles/             <head>へ注入するCSSの組み立て。frontend/からも型と定数を共有する
