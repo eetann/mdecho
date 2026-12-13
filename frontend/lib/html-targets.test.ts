@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { columnOffset, findAnchorIndex, pickLineTargets, stackTops } from "./html-targets.ts";
+import {
+  columnOffset,
+  findAnchorIndex,
+  pickLineTargets,
+  splitTextLines,
+  stackTops,
+} from "./html-targets.ts";
 
 describe("pickLineTargets", () => {
   test("同じ行で始まる要素は文書順で最初のものだけ残し、行順に並べる", () => {
@@ -77,5 +83,25 @@ describe("columnOffset", () => {
     expect(columnOffset({ scrollY: 0, maxScroll: 0, columnHeight: 500, contentBottom: 650 })).toBe(
       150,
     );
+  });
+});
+
+describe("splitTextLines", () => {
+  test("改行で分け、空白だけの行は飛ばす。範囲は前後の空白を含まない", () => {
+    expect(splitTextLines(["  a b \n\n c"])).toEqual([
+      { index: 0, start: { segment: 0, offset: 2 }, end: { segment: 0, offset: 5 } },
+      { index: 2, start: { segment: 0, offset: 9 }, end: { segment: 0, offset: 10 } },
+    ]);
+  });
+
+  test("テキストノードをまたぐ行", () => {
+    expect(splitTextLines(["const", " x\ny", ""])).toEqual([
+      { index: 0, start: { segment: 0, offset: 0 }, end: { segment: 1, offset: 2 } },
+      { index: 1, start: { segment: 1, offset: 3 }, end: { segment: 1, offset: 4 } },
+    ]);
+  });
+
+  test("先頭の改行も1行と数える", () => {
+    expect(splitTextLines(["\na\n"]).map((line) => line.index)).toEqual([1]);
   });
 });

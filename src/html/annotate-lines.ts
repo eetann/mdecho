@@ -5,6 +5,8 @@ type Element = DefaultTreeAdapterMap["element"];
 
 export const LINE_ATTR = "data-mdecho-line";
 export const LINE_END_ATTR = "data-mdecho-line-end";
+/** `<pre>`の中身(最初の文字)が元ファイルの何行目から始まるか。preを行ごとにフォーカスするために使う */
+export const CONTENT_LINE_ATTR = "data-mdecho-content-line";
 
 /** 行番号を付けても意味の無い、画面に出ない要素 */
 const SKIP_TAGS = new Set([
@@ -50,11 +52,15 @@ export function annotateHtmlLines(source: string): string {
       if (location && startTag) {
         // 閉じタグを省略した要素は、パーサーが閉じた位置(次の要素の手前)までとする
         const endLine = location.endTag?.endLine ?? location.endLine ?? startTag.endLine;
+        let text = ` ${LINE_ATTR}="${startTag.startLine}" ${LINE_END_ATTR}="${endLine}"`;
+        if (node.tagName === "pre") {
+          // `<pre>`の直後の改行1つはパーサーが捨てるので、中身はその次の行から始まる
+          const next = source.slice(startTag.endOffset, startTag.endOffset + 2);
+          const skipped = next.startsWith("\n") || next === "\r\n";
+          text += ` ${CONTENT_LINE_ATTR}="${startTag.endLine + (skipped ? 1 : 0)}"`;
+        }
         // `<div`の直後に足す。タグ名の大文字小文字は元のまま残すため、長さだけを使う
-        inserts.push({
-          offset: startTag.startOffset + 1 + node.tagName.length,
-          text: ` ${LINE_ATTR}="${startTag.startLine}" ${LINE_END_ATTR}="${endLine}"`,
-        });
+        inserts.push({ offset: startTag.startOffset + 1 + node.tagName.length, text });
       }
     }
     for (const child of childrenOf(node)) visit(child);

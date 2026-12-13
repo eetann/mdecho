@@ -2,7 +2,7 @@
 <!--
   mdechoのHTML対応の確認用サンプル。
   `bun run start examples/html/report.html` で開き、要素をダブルクリックしてコメントを付けてみる。
-  外部CSS・外部JS・JSで作る要素・100vhのセクション・grid・表・details・
+  外部CSS・外部JS・JSで作る要素・100vhのセクション・grid・表・pre・details・
   別のHTMLやMarkdownへのリンク・ページ末尾の要素を一通り含めてある。
 -->
 <html lang="ja">
@@ -62,6 +62,18 @@
           </tr>
         </tbody>
       </table>
+
+      <h2>集計スクリプト</h2>
+      <p>
+        集計には次のスクリプトを使っています。詳しくは
+        <a href="./appendix.html">付録</a>
+        を見てください。
+      </p>
+      <pre><code>const total = rows
+  .filter((row) => !row.returned)
+  .reduce((sum, row) => sum + row.amount, 0);
+
+console.log(total);</code></pre>
 
       <details>
         <summary>集計方法</summary>

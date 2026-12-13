@@ -1,17 +1,23 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import {
+  HTML_CONTENT_LINE_ATTR,
   HTML_LINE_ATTR,
   HTML_LINE_END_ATTR,
   type LineItem,
   pickLineTargets,
+  splitTextLines,
+  UNFOCUSABLE_TAGS,
 } from "../lib/html-targets.ts";
 import { isDialogOpen } from "../lib/modal.ts";
 import { isEditableTarget } from "./useCursorLine.tsx";
 
 export interface HtmlTarget {
+  /** 行番号の付いた要素。preの1行なら、そのpre */
   el: Element;
   line: number;
   lineEnd: number;
+  /** preの1行のときだけ。その行のテキストの範囲 */
+  range?: Range;
 }
 
 export interface HtmlSelection {
@@ -26,6 +32,21 @@ export const HTML_CURSOR_ATTR = "data-mdecho-cursor";
 export const HTML_COMMENTED_ATTR = "data-mdecho-commented";
 export const HTML_ACTIVE_ATTR = "data-mdecho-active";
 
+export type MarkKind = "cursor" | "commented" | "active";
+
+const MARK_ATTRS: Record<MarkKind, string> = {
+  cursor: HTML_CURSOR_ATTR,
+  commented: HTML_COMMENTED_ATTR,
+  active: HTML_ACTIVE_ATTR,
+};
+/** preの1行には属性を付けられないので、CSS Custom Highlight APIで印を付ける。数字は重なったときの優先度 */
+const MARK_HIGHLIGHTS: Record<MarkKind, { name: string; priority: number }> = {
+  cursor: { name: "mdecho-cursor", priority: 2 },
+  commented: { name: "mdecho-commented", priority: 0 },
+  active: { name: "mdecho-active", priority: 1 },
+};
+
+const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const STYLE_ID = "mdecho-frame-style";
 const SCROLL_KEY_PREFIX = "mdecho:htmlScroll:";
 
@@ -37,7 +58,50 @@ const FRAME_CSS = `
 [${HTML_COMMENTED_ATTR}] { outline: 2px dashed rgba(217, 119, 6, 0.7) !important; outline-offset: 2px !important; }
 [${HTML_ACTIVE_ATTR}] { outline: 2px solid rgba(217, 119, 6, 0.9) !important; outline-offset: 2px !important; }
 [${HTML_CURSOR_ATTR}] { outline: 2px solid rgba(37, 99, 235, 0.75) !important; outline-offset: 2px !important; }
+::highlight(${MARK_HIGHLIGHTS.commented.name}) { background-color: rgba(217, 119, 6, 0.18); }
+::highlight(${MARK_HIGHLIGHTS.active.name}) { background-color: rgba(217, 119, 6, 0.35); }
+::highlight(${MARK_HIGHLIGHTS.cursor.name}) { background-color: rgba(37, 99, 235, 0.25); }
 `;
+
+interface HighlightLike {
+  priority: number;
+  add(range: Range): void;
+  delete(range: Range): boolean;
+}
+interface HighlightWindow {
+  CSS?: { highlights?: Map<string, HighlightLike> };
+  Highlight?: new () => HighlightLike;
+}
+
+/** iframeのwindowのHighlight。対応していないブラウザではundefined(preの行に印が出ないだけ) */
+function highlightOf(target: HtmlTarget, kind: MarkKind): HighlightLike | undefined {
+  const win = target.el.ownerDocument.defaultView as (Window & HighlightWindow) | null;
+  const registry = win?.CSS?.highlights;
+  if (!registry || !win?.Highlight) return undefined;
+  const { name, priority } = MARK_HIGHLIGHTS[kind];
+  let highlight = registry.get(name);
+  if (!highlight) {
+    highlight = new win.Highlight();
+    highlight.priority = priority;
+    registry.set(name, highlight);
+  }
+  return highlight;
+}
+
+export function addMark(target: HtmlTarget, kind: MarkKind) {
+  if (target.range) highlightOf(target, kind)?.add(target.range);
+  else target.el.setAttribute(MARK_ATTRS[kind], "");
+}
+
+export function removeMark(target: HtmlTarget, kind: MarkKind) {
+  if (target.range) highlightOf(target, kind)?.delete(target.range);
+  else target.el.removeAttribute(MARK_ATTRS[kind]);
+}
+
+/** コメントの位置合わせに使う、targetの見えている範囲 */
+export function targetRect(target: HtmlTarget): DOMRect {
+  return (target.range ?? target.el).getBoundingClientRect();
+}
 
 /** Enterで自分の動作をする要素。フォーカスがここにあるときはコメントを開かない */
 const INTERACTIVE_SELECTOR = "a[href],button,summary,select,[role=button],[role=link]";
@@ -52,15 +116,87 @@ function toTarget(el: Element): HtmlTarget {
   return { el, line, lineEnd: Number.isFinite(lineEnd) && lineEnd >= line ? lineEnd : line };
 }
 
+/**
+ * 要素そのものにカーソルを置くか。表やリストの全体、文章の中のリンクや強調には置かない。
+ * 文章の中の要素は、それを含むブロック(段落や項目)のほうを選ばせる。
+ * SVGの中の図形はdisplayがinlineでも図の部品なので、HTMLの要素だけを見る。
+ */
+function isFocusable(el: Element, win: Window): boolean {
+  if (UNFOCUSABLE_TAGS.has(el.localName)) return false;
+  if (el.namespaceURI !== XHTML_NS) return true;
+  const container = el.parentElement?.closest(`[${HTML_LINE_ATTR}]`);
+  return !(container && win.getComputedStyle(el).display === "inline");
+}
+
+/**
+ * preの中身を1行ずつのtargetにする。行番号はサーバーが付けた中身の開始行から、改行を数えて決める。
+ * シンタックスハイライトのJSが中身を組み替えても、テキストが同じなら行は変わらない。
+ */
+function preLineTargets(pre: Element): HtmlTarget[] {
+  if (!pre.hasAttribute(HTML_CONTENT_LINE_ATTR)) return [];
+  const base = lineOf(pre, HTML_CONTENT_LINE_ATTR);
+  if (!Number.isFinite(base)) return [];
+  const doc = pre.ownerDocument;
+  const nodes: Text[] = [];
+  const walker = doc.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+  return splitTextLines(nodes.map((node) => node.data)).map(({ index, start, end }) => {
+    const range = doc.createRange();
+    range.setStart(nodes[start.segment] as Text, start.offset);
+    range.setEnd(nodes[end.segment] as Text, end.offset);
+    return { el: pre, line: base + index, lineEnd: base + index, range };
+  });
+}
+
 function collectTargets(doc: Document): HtmlTarget[] {
-  if (!doc.body) return [];
-  const items: LineItem<Element>[] = [];
+  const win = doc.defaultView;
+  if (!doc.body || !win) return [];
+  const items: LineItem<HtmlTarget>[] = [];
   for (const el of Array.from(doc.body.querySelectorAll(`[${HTML_LINE_ATTR}]`))) {
+    // preの中の要素は、preの行として扱う
+    if (el.parentElement?.closest("pre")) continue;
     // display:noneなどで画面に出ていない要素は、カーソルを置いても見えない
     if (el.getClientRects().length === 0) continue;
-    items.push({ line: lineOf(el, HTML_LINE_ATTR), item: el });
+    if (!isFocusable(el, win)) continue;
+    const lines = el.localName === "pre" ? preLineTargets(el) : [];
+    if (lines.length > 0) {
+      for (const target of lines) items.push({ line: target.line, item: target });
+      continue;
+    }
+    const target = toTarget(el);
+    items.push({ line: target.line, item: target });
   }
-  return pickLineTargets(items).map(({ item }) => toTarget(item));
+  return pickLineTargets(items).map(({ item }) => item);
+}
+
+/** preの行のtargetのうち、縦位置yに一番近いもの */
+function nearestLineAt(lines: readonly HtmlTarget[], y: number): HtmlTarget | undefined {
+  let best: HtmlTarget | undefined;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const target of lines) {
+    const rect = targetRect(target);
+    const distance = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+    if (distance < bestDistance) {
+      best = target;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function scrollTargetIntoView(target: HtmlTarget) {
+  if (!target.range) {
+    target.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
+  const win = target.el.ownerDocument.defaultView;
+  if (!win) return;
+  const rect = target.range.getBoundingClientRect();
+  const margin = 8;
+  if (rect.top < 0) win.scrollBy({ top: rect.top - margin, left: 0 });
+  else if (rect.bottom > win.innerHeight) {
+    win.scrollBy({ top: rect.bottom - win.innerHeight + margin, left: 0 });
+  }
 }
 
 /** 要素を含む、行番号の付いた一番内側の要素(JSが後から作った要素なら、その親) */
@@ -96,7 +232,7 @@ export function useHtmlFrame({
   const [selection, setSelection] = useState<HtmlSelection | null>(null);
 
   const targetsRef = useRef<HtmlTarget[]>([]);
-  const cursorElRef = useRef<Element | null>(null);
+  const cursorRef = useRef<HtmlTarget | null>(null);
   const readModeRef = useRef(readMode);
   readModeRef.current = readMode;
   const openEditorRef = useRef(openEditor);
@@ -108,10 +244,10 @@ export function useHtmlFrame({
 
   const setCursorTo = useCallback((target: HtmlTarget | undefined, scroll: boolean) => {
     if (!target) return;
-    cursorElRef.current?.removeAttribute(HTML_CURSOR_ATTR);
-    cursorElRef.current = target.el;
-    target.el.setAttribute(HTML_CURSOR_ATTR, "");
-    if (scroll) target.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (cursorRef.current) removeMark(cursorRef.current, "cursor");
+    cursorRef.current = target;
+    addMark(target, "cursor");
+    if (scroll) scrollTargetIntoView(target);
   }, []);
 
   /** 開始行がlineのtarget(無ければその行を含む一番近いもの)へカーソルを移す */
@@ -150,14 +286,16 @@ export function useHtmlFrame({
         targetsRef.current = collected;
         setTargets(collected);
         setLayoutVersion((v) => v + 1);
-        // カーソルを置いていた要素がJSの再描画で消えたら、同じ行の要素へ置き直す
-        const cursorEl = cursorElRef.current;
-        if (cursorEl && !cursorEl.isConnected) {
-          cursorElRef.current = null;
-          const line = lineOf(cursorEl, HTML_LINE_ATTR);
-          setCursorTo(collected.find((t) => t.line === line) ?? collected[0], false);
-        } else if (!cursorEl) {
+        // 集め直したtargetへカーソルを移し替える。JSの再描画で要素が消えていたら、同じ行の要素へ置き直す
+        const cursor = cursorRef.current;
+        if (!cursor) {
           setCursorTo(collected[0], false);
+        } else {
+          const same =
+            collected.find((t) => t.el === cursor.el && t.line === cursor.line) ??
+            collected.find((t) => t.line === cursor.line);
+          if (same) setCursorTo(same, false);
+          else if (!cursor.el.isConnected) setCursorTo(collected[0], false);
         }
       });
     };
@@ -192,15 +330,46 @@ export function useHtmlFrame({
       }
     };
 
-    const targetFor = (node: Node | null): HtmlTarget | undefined => {
+    const preLinesOf = (el: Element | null): HtmlTarget[] => {
+      const pre = el?.closest("pre");
+      return pre ? targetsRef.current.filter((t) => t.el === pre && t.range) : [];
+    };
+
+    /**
+     * 押された位置のtarget。カーソルを置かない要素(文章の中のリンクなど)なら、それを含む外側の要素。
+     * 同じ行で始まる外側の要素に代表させている要素なら、その代表。
+     */
+    const targetFor = (node: Node | null, y: number): HtmlTarget | undefined => {
+      const list = targetsRef.current;
+      const el = closestLined(node);
+      const lines = preLinesOf(el);
+      if (lines.length > 0) return nearestLineAt(lines, y);
+      for (let cur = el; cur; cur = closestLined(cur.parentElement)) {
+        const line = lineOf(cur, HTML_LINE_ATTR);
+        const found = list.find((t) => t.el === cur) ?? list.find((t) => t.line === line);
+        if (found) return found;
+      }
+      return undefined;
+    };
+
+    /** 選択範囲の端が元ファイルの何行目か。preの中なら、その行 */
+    const lineAtPoint = (node: Node, offset: number, edge: "start" | "end"): number | undefined => {
       const el = closestLined(node);
       if (!el) return undefined;
-      const line = lineOf(el, HTML_LINE_ATTR);
-      return targetsRef.current.find((t) => t.line === line);
+      const lines = preLinesOf(el);
+      if (lines.length > 0) {
+        // 端より前で始まる行のうち、最後のもの
+        let found = lines[0] as HtmlTarget;
+        for (const target of lines) {
+          if (target.range && target.range.comparePoint(node, offset) >= 0) found = target;
+        }
+        return found.line;
+      }
+      return edge === "start" ? lineOf(el, HTML_LINE_ATTR) : toTarget(el).lineEnd;
     };
 
     const handleClick = (event: MouseEvent) => {
-      const target = targetFor(event.target as Node | null);
+      const target = targetFor(event.target as Node | null, event.clientY);
       if (target) setCursorTo(target, false);
 
       // HTMLの中のリンクで別のページへ移るときは、iframeの中ではなくmdechoの画面ごと移る。
@@ -225,7 +394,7 @@ export function useHtmlFrame({
 
     const handleDoubleClick = (event: MouseEvent) => {
       if (readModeRef.current) return;
-      const target = targetFor(event.target as Node | null);
+      const target = targetFor(event.target as Node | null, event.clientY);
       if (!target) return;
       win.getSelection()?.removeAllRanges();
       setSelection(null);
@@ -239,7 +408,7 @@ export function useHtmlFrame({
       if (isEditableTarget(activeElement)) return;
       if (isDialogOpen()) return;
       const list = targetsRef.current;
-      const index = list.findIndex((t) => t.el === cursorElRef.current);
+      const index = list.indexOf(cursorRef.current as HtmlTarget);
       if (event.key === "j" || event.key === "k") {
         event.preventDefault();
         const next = index === -1 ? 0 : index + (event.key === "j" ? 1 : -1);
@@ -264,14 +433,12 @@ export function useHtmlFrame({
       }
       const text = current.toString();
       const range = current.getRangeAt(0);
-      const startEl = closestLined(range.startContainer);
-      const endEl = closestLined(range.endContainer);
-      if (text.trim() === "" || !startEl || !endEl) {
+      const startLine = lineAtPoint(range.startContainer, range.startOffset, "start");
+      const endLine = lineAtPoint(range.endContainer, range.endOffset, "end");
+      if (text.trim() === "" || startLine === undefined || endLine === undefined) {
         setSelection(null);
         return;
       }
-      const startLine = lineOf(startEl, HTML_LINE_ATTR);
-      const endLine = Math.max(startLine, toTarget(endEl).lineEnd);
       const inner = range.getBoundingClientRect();
       const frameRect = iframeRef.current?.getBoundingClientRect();
       const rect = new DOMRect(
@@ -280,7 +447,7 @@ export function useHtmlFrame({
         inner.width,
         inner.height,
       );
-      setSelection({ startLine, endLine, text, rect });
+      setSelection({ startLine, endLine: Math.max(startLine, endLine), text, rect });
     };
 
     win.addEventListener("scroll", handleScroll, { passive: true });

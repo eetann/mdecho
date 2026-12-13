@@ -7,7 +7,13 @@ import { QuoteButton } from "./components/QuoteButton.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { useComments } from "./hooks/useComments.ts";
-import { HTML_ACTIVE_ATTR, HTML_COMMENTED_ATTR, useHtmlFrame } from "./hooks/useHtmlFrame.ts";
+import {
+  type HtmlTarget,
+  addMark,
+  type MarkKind,
+  removeMark,
+  useHtmlFrame,
+} from "./hooks/useHtmlFrame.ts";
 import { useLiveReload } from "./hooks/useLiveReload.ts";
 import { useReadMode } from "./hooks/useReadMode.ts";
 import { useSettings } from "./hooks/useSettings.ts";
@@ -56,20 +62,17 @@ export function HtmlApp({
   useEffect(() => {
     if (!frameWindow) return;
     const lines = targets.map((t) => t.line);
-    const marked: Element[] = [];
-    const mark = (key: string, attr: string) => {
-      const el = targets[findAnchorIndex(lines, parseKey(key).startLine)]?.el;
-      if (!el) return;
-      el.setAttribute(attr, "");
-      marked.push(el);
+    const marked: { target: HtmlTarget; kind: MarkKind }[] = [];
+    const mark = (key: string, kind: MarkKind) => {
+      const target = targets[findAnchorIndex(lines, parseKey(key).startLine)];
+      if (!target) return;
+      addMark(target, kind);
+      marked.push({ target, kind });
     };
-    for (const key of commentsApi.comments.keys()) mark(key, HTML_COMMENTED_ATTR);
-    if (commentsApi.activeKey) mark(commentsApi.activeKey, HTML_ACTIVE_ATTR);
+    for (const key of commentsApi.comments.keys()) mark(key, "commented");
+    if (commentsApi.activeKey) mark(commentsApi.activeKey, "active");
     return () => {
-      for (const el of marked) {
-        el.removeAttribute(HTML_COMMENTED_ATTR);
-        el.removeAttribute(HTML_ACTIVE_ATTR);
-      }
+      for (const { target, kind } of marked) removeMark(target, kind);
     };
   }, [frameWindow, targets, commentsApi.comments, commentsApi.activeKey]);
 

@@ -6,6 +6,67 @@
 
 export const HTML_LINE_ATTR = "data-mdecho-line";
 export const HTML_LINE_END_ATTR = "data-mdecho-line-end";
+export const HTML_CONTENT_LINE_ATTR = "data-mdecho-content-line";
+
+/**
+ * 要素そのものにはカーソルを置かない要素。表やリストの全体ではなく、行や項目を選ばせたい。
+ * thead/tbody/tfootも表のほぼ全体なので同じ扱いにする。
+ */
+export const UNFOCUSABLE_TAGS: ReadonlySet<string> = new Set([
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "ul",
+  "ol",
+  "menu",
+]);
+
+/** テキストの中の位置。segmentはテキストノードの番号、offsetはその中の文字位置 */
+export interface TextPoint {
+  segment: number;
+  offset: number;
+}
+
+export interface TextLine {
+  /** 0始まりの行番号 */
+  index: number;
+  start: TextPoint;
+  end: TextPoint;
+}
+
+/**
+ * テキストノードの並び(segments)を改行で行に分ける。空白だけの行は飛ばす。
+ * 行の範囲は改行を含まない。テキストノードをまたぐ行は、startとendのsegmentが異なる。
+ */
+export function splitTextLines(segments: readonly string[]): TextLine[] {
+  const lines: TextLine[] = [];
+  let index = 0;
+  let start: TextPoint | null = null;
+  let end: TextPoint = { segment: 0, offset: 0 };
+  const flush = () => {
+    if (start) lines.push({ index, start, end });
+    start = null;
+  };
+  segments.forEach((text, segment) => {
+    for (let offset = 0; offset < text.length; offset++) {
+      const char = text[offset] as string;
+      if (char === "\n") {
+        flush();
+        index++;
+        continue;
+      }
+      if (/\s/.test(char)) {
+        // 行頭の空白は範囲に含めない(背景色が行の左端からはみ出て見えないように)
+        continue;
+      }
+      start ??= { segment, offset };
+      end = { segment, offset: offset + 1 };
+    }
+  });
+  flush();
+  return lines;
+}
 
 export interface LineItem<T> {
   line: number;

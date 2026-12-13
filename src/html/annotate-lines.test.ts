@@ -50,6 +50,27 @@ describe("annotateHtmlLines", () => {
   });
 });
 
+describe("annotateHtmlLines: pre", () => {
+  test("中身の始まる行を付ける。開始タグ直後の改行は捨てられるので次の行になる", () => {
+    const source = ["<pre>", "a", "b</pre>"].join("\n");
+    expect(annotateHtmlLines(source)).toContain(
+      '<pre data-mdecho-line="1" data-mdecho-line-end="3" data-mdecho-content-line="2">',
+    );
+  });
+
+  test("開始タグの直後に中身が続くなら同じ行", () => {
+    const source = ["<pre><code>a", "b</code></pre>"].join("\n");
+    expect(annotateHtmlLines(source)).toContain(
+      '<pre data-mdecho-line="1" data-mdecho-line-end="2" data-mdecho-content-line="1">',
+    );
+  });
+
+  test("開始タグが複数行にまたがるなら、閉じた行を基準にする", () => {
+    const source = ["<pre", '  class="x">', "a</pre>"].join("\n");
+    expect(annotateHtmlLines(source)).toContain('data-mdecho-content-line="3"');
+  });
+});
+
 describe("extractHtmlTitle", () => {
   test("titleの中身を返す", () => {
     expect(extractHtmlTitle("<title> レポート </title><p>x</p>")).toBe("レポート");

@@ -8,7 +8,7 @@ import {
   useRef,
 } from "react";
 import type { PendingQuote } from "../hooks/useComments.ts";
-import type { HtmlTarget } from "../hooks/useHtmlFrame.ts";
+import { type HtmlTarget, targetRect } from "../hooks/useHtmlFrame.ts";
 import { parseKey } from "../lib/comment-keys.ts";
 import { columnOffset, findAnchorIndex, stackTops } from "../lib/html-targets.ts";
 import type { Comment } from "../lib/types.ts";
@@ -118,8 +118,8 @@ export function HtmlCommentColumn({
     const lines = targets.map((t) => t.line);
     const placed = keys.map((key) => {
       const { startLine } = parseKey(key);
-      const anchor = targets[findAnchorIndex(lines, startLine)]?.el;
-      const anchorTop = anchor ? anchor.getBoundingClientRect().top + win.scrollY : 0;
+      const anchor = targets[findAnchorIndex(lines, startLine)];
+      const anchorTop = anchor ? targetRect(anchor).top + win.scrollY : 0;
       return { key, anchorTop, height: itemRefs.current.get(key)?.offsetHeight ?? 0 };
     });
     placed.sort((a, b) => a.anchorTop - b.anchorTop);
