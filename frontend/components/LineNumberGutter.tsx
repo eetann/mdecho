@@ -7,8 +7,7 @@ import { findChangedMarks } from "../lib/changed-marks.ts";
 import type { ChangedLineRange, Comment } from "../lib/types.ts";
 
 /** コメントの範囲を示す縦棒の共通スタイル。吹き出しアイコンと本文の間に引く。 */
-const MARK_BAR_CLASS =
-  "mdecho-comment-mark pointer-events-none absolute right-[1.1em] w-[0.25em] rounded-full";
+const MARK_BAR_CLASS = "mdecho-comment-mark pointer-events-none absolute right-[1.1em] w-[0.25em]";
 
 interface LineNumberEntry {
   line: string;
@@ -169,12 +168,12 @@ export function LineNumberGutter({
             key={mark.startIndex}
             aria-hidden="true"
             title="gitの差分で追加・変更された行"
-            className="mdecho-changed-mark absolute right-[0.35em] w-[0.2em] rounded-full bg-success/70"
+            className="mdecho-changed-mark absolute right-[0.35em] w-[0.2em] bg-success/70"
             style={{ top: bar.top, height: bar.height }}
           />
         );
       })}
-      {/* コメントが付いている行範囲。保存済みはコメント欄の枠線と同じ色で示す。 */}
+      {/* コメントが付いている行範囲。保存済みはコメント欄の帯と同じ色で示す。 */}
       {marks.map((mark) => {
         const bar = toBar(mark.startIndex, mark.endIndex);
         if (!bar) return null;
@@ -182,9 +181,7 @@ export function LineNumberGutter({
           <div
             key={mark.key}
             aria-hidden="true"
-            className={`${MARK_BAR_CLASS} ${
-              editing.has(mark.key) ? "bg-primary" : "bg-warning/60"
-            }`}
+            className={`${MARK_BAR_CLASS} ${editing.has(mark.key) ? "bg-primary" : "bg-accent"}`}
             style={{ top: bar.top, height: bar.height }}
           />
         );

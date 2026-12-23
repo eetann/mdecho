@@ -14,7 +14,7 @@ const UI_SELECTORS = [
   ".mdecho-toolbar",
   ".mdecho-reply-button",
   ".mdecho-line-number-gutter",
-  ".mdecho-toc",
+  ".mdecho-sidebar",
   ".mdecho-col-resizer",
   ".mdecho-outdated-comments",
 ];

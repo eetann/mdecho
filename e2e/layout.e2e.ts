@@ -1,0 +1,189 @@
+/**
+ * サイドバーと上端のツールバーの検査。
+ * 実行には`bun run build`と`bunx playwright install chromium`が要る。
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Page } from "playwright";
+import { type Harness, openMarkdown } from "./harness.ts";
+
+const WIDE = { width: 1440, height: 900 };
+const NARROW = { width: 800, height: 900 };
+const PHONE = { width: 390, height: 800 };
+
+let dir: string;
+let harness: Harness;
+let page: Page;
+
+beforeAll(async () => {
+  dir = await realpath(await mkdtemp(join(tmpdir(), "mdecho-layout-")));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com", ...args], {
+      cwd: dir,
+    });
+  const sections = Array.from(
+    { length: 12 },
+    (_, i) => `## 見出し${i + 1}\n\n本文${i + 1}です。\n`,
+  );
+  await writeFile(join(dir, "a.md"), `# 題名\n\n${sections.join("\n")}`);
+  await writeFile(join(dir, "b.md"), "# もう1つ\n\n本文です。\n");
+  await writeFile(join(dir, "c.html"), "<!doctype html><p>1つ目</p>\n<p>2つ目</p>\n");
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "init");
+  sections[2] = "## 見出し3\n\n書き換えた本文です。\n";
+  await writeFile(join(dir, "a.md"), `# 題名\n\n${sections.join("\n")}`);
+  harness = await openMarkdown(
+    ["a.md", "b.md", "c.html"].map((name) => join(dir, name)),
+    { cwd: dir, gitBase: "HEAD" },
+  );
+  page = harness.page;
+  page.setDefaultTimeout(5_000);
+}, 60_000);
+
+afterAll(async () => {
+  await harness?.close();
+  if (dir) await rm(dir, { recursive: true });
+});
+
+async function open(viewport: { width: number; height: number }, path = ""): Promise<void> {
+  await page.mouse.move(viewport.width - 5, 400);
+  await page.setViewportSize(viewport);
+  await page.goto(harness.url + path);
+  await page.locator(".mdecho-toolbar").waitFor();
+}
+
+const panel = () => page.locator(".mdecho-sidebar-panel");
+const bodyLeft = () =>
+  page.locator(".markdown-body").evaluate((element) => element.getBoundingClientRect().left);
+
+beforeEach(async () => {
+  await open(WIDE);
+  await page.evaluate(() => localStorage.clear());
+  await open(WIDE);
+});
+
+describe("上端のツールバー", () => {
+  test("変更箇所の移動とコピーが、スクロールしても右上に残る", async () => {
+    await page.locator(".markdown-body h2").last().scrollIntoViewIfNeeded();
+    for (const selector of [".mdecho-change-navigator", "#mdecho-copy-button"]) {
+      const box = (await page.locator(selector).boundingBox())!;
+      expect(box.y).toBeLessThan(48);
+      expect(box.x).toBeGreaterThan(WIDE.width / 2);
+    }
+  });
+
+  test("コピーのボタンの右端が本文の右端と揃う", async () => {
+    await page.setViewportSize({ width: 2400, height: 900 });
+    const right = (selector: string) =>
+      page.locator(selector).evaluate((element) => element.getBoundingClientRect().right);
+    expect(await right("#mdecho-copy-button")).toBeCloseTo(await right(".markdown-body"), 0);
+  });
+
+  test("次の変更へ飛ぶと、変更した行がツールバーに隠れずに見える", async () => {
+    await page.getByRole("button", { name: "next change" }).click();
+    const top = await page
+      .locator("[data-mdecho-cursor]")
+      .evaluate((element) => element.getBoundingClientRect().top);
+    expect(await page.locator("[data-mdecho-cursor]").textContent()).toContain("書き換えた");
+    expect(top).toBeGreaterThan(48);
+  });
+});
+
+describe("広い画面のサイドバー", () => {
+  test("境界のドラッグで幅が変わり、本文も動き、開き直しても残る", async () => {
+    const before = (await panel().boundingBox())!;
+    const leftBefore = await bodyLeft();
+    await page.mouse.move(before.x + before.width, 400);
+    await page.mouse.down();
+    await page.mouse.move(before.x + before.width + 100, 420, { steps: 5 });
+    await page.mouse.up();
+    expect((await panel().boundingBox())!.width).toBeCloseTo(before.width + 100, 0);
+    expect(await bodyLeft()).toBeGreaterThan(leftBefore);
+
+    await open(WIDE, "b.md");
+    expect((await panel().boundingBox())!.width).toBeCloseTo(before.width + 100, 0);
+
+    await page.locator(".mdecho-sidebar-resizer").dblclick();
+    expect((await panel().boundingBox())!.width).toBeCloseTo(before.width, 0);
+  });
+
+  test("HTMLの上でも境界をドラッグできる", async () => {
+    // --gitを付けたHTMLはまだ開けない(TASK-0055)ので、付けずに開く
+    const html = await openMarkdown(
+      ["c.html", "b.md"].map((name) => join(dir, name)),
+      { cwd: dir, ready: ".mdecho-html-frame" },
+    );
+    try {
+      const target = html.page.locator(".mdecho-sidebar-panel");
+      const before = (await target.boundingBox())!;
+      await html.page.mouse.move(before.x + before.width, 400);
+      await html.page.mouse.down();
+      await html.page.mouse.move(before.x + before.width + 80, 400, { steps: 5 });
+      await html.page.mouse.up();
+      await html.page.mouse.move(900, 400);
+      expect((await target.boundingBox())!.width).toBeCloseTo(before.width + 80, 0);
+    } finally {
+      await html.close();
+    }
+  });
+
+  test("ボタンで畳むと本文が広がり、左端へカーソルを寄せると重なって開く", async () => {
+    await page.getByRole("button", { name: "サイドバーを畳む" }).click();
+    await page.mouse.move(900, 400);
+    await panel().waitFor({ state: "hidden" });
+    const left = await bodyLeft();
+    await page.mouse.move(2, 400);
+    await panel().waitFor({ state: "visible" });
+    expect(await bodyLeft()).toBe(left);
+    await page.mouse.move(900, 400);
+    await panel().waitFor({ state: "hidden" });
+  });
+});
+
+describe("狭い画面のサイドバー", () => {
+  for (const [name, viewport] of Object.entries({ NARROW, PHONE })) {
+    test(`左端へカーソルを寄せると開き、離すと閉じる(${name})`, async () => {
+      await open(viewport);
+      expect(await panel().isVisible()).toBe(false);
+      await page.mouse.move(2, 400);
+      await panel().waitFor({ state: "visible" });
+      await page.mouse.move(viewport.width - 5, 400);
+      await panel().waitFor({ state: "hidden" });
+    });
+
+    test(`横にはみ出さない(${name})`, async () => {
+      await open(viewport);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test("ボタンで開いたときはカーソルが離れても残り、Escで閉じる", async () => {
+    await open(PHONE);
+    await page.locator(".mdecho-toolbar .mdecho-sidebar-toggle").click();
+    await panel().waitFor({ state: "visible" });
+    await page.mouse.move(PHONE.width - 5, 500);
+    await page.waitForTimeout(500);
+    expect(await panel().isVisible()).toBe(true);
+    await page.keyboard.press("Escape");
+    await panel().waitFor({ state: "hidden" });
+  });
+
+  test("目次から見出しへ飛ぶと閉じる", async () => {
+    await open(NARROW);
+    await page.mouse.move(2, 400);
+    await page.locator(".mdecho-toc-item", { hasText: "見出し9" }).click();
+    await panel().waitFor({ state: "hidden" });
+    const top = await page
+      .locator(".markdown-body h2", { hasText: "見出し9" })
+      .evaluate((element) => element.getBoundingClientRect().top);
+    expect(top).toBeGreaterThanOrEqual(48);
+    expect(top).toBeLessThan(NARROW.height);
+  });
+});

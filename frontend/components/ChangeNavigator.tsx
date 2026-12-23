@@ -29,7 +29,7 @@ function ChangeNavigatorButtons({ marks }: { marks: readonly ChangedMark[] }) {
         <ChevronUp className="size-[1.1em]" />
       </button>
       <span
-        className="mdecho-change-position min-w-[3.5em] text-center text-xs text-base-content/60 tabular-nums"
+        className="mdecho-change-position min-w-[3.5em] text-center text-xs text-base-content/75 tabular-nums"
         title="変更箇所"
       >
         {position === 0 ? "–" : position} / {total}

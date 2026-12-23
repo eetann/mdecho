@@ -1,4 +1,3 @@
-import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatLineRef } from "../lib/line-ref.ts";
 
@@ -45,21 +44,28 @@ export function CommentView({
 
   return (
     <div
-      className={`mdecho-comment-view card card-border border-l-[3px] bg-base-200 p-3 ${
-        outdated ? "border-l-base-content/30" : "cursor-pointer border-l-warning"
+      className={`mdecho-comment-view border-y pb-2.5 ${
+        outdated
+          ? "border-base-content/40 bg-base-200"
+          : "cursor-pointer border-accent bg-(--mdecho-comment-surface)"
       }`}
     >
-      <div className="mdecho-comment-line-ref flex items-center gap-2 font-mono text-xs text-base-content/60 after:flex-1 after:border-t after:border-dashed after:border-base-300 after:content-['']">
-        {formatLineRef(startLine, endLine)}
-        {outdated && <span className="badge badge-ghost badge-xs font-sans">Outdated</span>}
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className={`mdecho-comment-line-ref px-2.5 py-0.5 font-mono font-bold ${
+            outdated ? "bg-base-300 text-base-content" : "bg-accent text-accent-content"
+          }`}
+        >
+          {formatLineRef(startLine, endLine)}
+        </span>
+        {outdated && <span className="text-base-content/70">Outdated</span>}
       </div>
       {originalText !== undefined && (
-        <pre className="mdecho-comment-original-text my-2 overflow-x-auto border-l-2 border-base-300 pl-2 font-mono text-xs whitespace-pre-wrap text-base-content/60">
+        <pre className="mdecho-comment-original-text mx-3 mt-2 overflow-x-auto border-l-2 border-base-300 pl-2 font-mono text-xs whitespace-pre-wrap text-base-content/60">
           {originalText}
         </pre>
       )}
-      <div className="mdecho-comment-view-body-row flex items-start gap-2">
-        <MessageSquare className="mdecho-comment-view-label mt-[0.2em] size-[1.1em] flex-none text-base-content/60" />
+      <div className="mdecho-comment-view-body-row px-3 pt-2">
         {renderedHtml === null ? (
           <div className="mdecho-comment-view-body mdecho-comment-view-body-plain">{text}</div>
         ) : (

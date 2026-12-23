@@ -72,13 +72,13 @@ export function CommentEditor({
   }, [text]);
 
   return (
-    <div className="mdecho-comment-editor card card-border gap-2 bg-base-200 p-2">
-      <div className="mdecho-comment-line-ref flex items-center gap-2 font-mono text-xs text-base-content/60 after:flex-1 after:border-t after:border-dashed after:border-base-300 after:content-['']">
+    <div className="mdecho-comment-editor flex flex-col gap-2 border-y border-accent bg-(--mdecho-comment-surface) pb-2">
+      <span className="mdecho-comment-line-ref w-fit bg-accent px-2.5 py-0.5 font-mono text-xs font-bold text-accent-content">
         {formatLineRef(startLine, endLine)}
-      </div>
+      </span>
       <textarea
         ref={textareaRef}
-        className="textarea w-full resize-y border-none bg-transparent text-[17px] leading-[1.4] focus:outline-none"
+        className="textarea mx-3 w-auto resize-y border-base-300 bg-base-100 text-base leading-normal focus:border-primary focus:outline-none"
         rows={MIN_TEXTAREA_ROWS}
         value={text}
         onFocus={onFocus}
@@ -96,7 +96,7 @@ export function CommentEditor({
           }
         }}
       />
-      <div className="mdecho-comment-actions flex items-center justify-end gap-2">
+      <div className="mdecho-comment-actions flex items-center justify-end gap-2 px-3">
         {onDelete && (
           <button
             type="button"

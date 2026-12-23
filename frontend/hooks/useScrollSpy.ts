@@ -4,7 +4,7 @@ import { findActiveHeadingIndex, isAtBottom } from "../lib/scroll-spy.ts";
 /**
  * 「今読んでいる位置」とみなす境界を、画面の上端から何rem下に置くか。
  *
- * ページ内リンクで飛んだ見出しが止まる位置(--mdecho-scroll-margin-top = 4.5rem)の
+ * ページ内リンクで飛んだ見出しが止まる位置(--mdecho-scroll-margin-top = 3.75rem)の
  * すぐ下に置く。ここより上だと、目次から短い節へ飛んだときに次の見出しまで境界を越えて、
  * クリックした項目ではなくその次が選ばれる。1rem空けているのは端数で取りこぼさないため。
  *
@@ -12,7 +12,7 @@ import { findActiveHeadingIndex, isAtBottom } from "../lib/scroll-spy.ts";
  * 飛び先の節がこの高さに満たないと同じ取りこぼしが起きる。節の長さに左右されない
  * 上寄りを取り、見出しが本文の読み始めの位置に来たところで切り替える。
  */
-const READING_LINE_REM = 5.5;
+const READING_LINE_REM = 4.75;
 
 /** 画面上の境界の位置(px)。ブラウザの既定文字サイズが変わってもremとの関係を保つ */
 function readingLine(): number {

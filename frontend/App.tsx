@@ -10,6 +10,7 @@ import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { TableOfContents } from "./components/TableOfContents.tsx";
 import { TableTools } from "./components/TableTools.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
+import { Sidebar } from "./components/Sidebar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { useCodeBlocks } from "./hooks/useCodeBlocks.ts";
 import { useComments } from "./hooks/useComments.ts";
@@ -18,8 +19,12 @@ import { useLiveReload } from "./hooks/useLiveReload.ts";
 import { useMermaid } from "./hooks/useMermaid.ts";
 import { useReadMode } from "./hooks/useReadMode.ts";
 import { useSettings } from "./hooks/useSettings.ts";
+import { useSidebar } from "./hooks/useSidebar.ts";
 import { useTableTools } from "./hooks/useTableTools.ts";
 import type { ChangedLineRange, EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
+
+/** 目次に載る見出しがあるか。無ければサイドバーに出すものが無い */
+const HEADING_PATTERN = /<h[1-6][\s>]/;
 
 export function App({
   bodyHtml,
@@ -51,31 +56,26 @@ export function App({
   const codeBlocks = useCodeBlocks(markdownBodyRef, bodyHtml);
   const settingsApi = useSettings(settings);
   const { readMode, toggleReadMode } = useReadMode(cliReadMode);
+  const sidebar = useSidebar(entries.length > 1 || HEADING_PATTERN.test(bodyHtml));
   // 図の色はmermaid側のテーマが持っているので、本文の配色に合わせて描き直す
   useMermaid(markdownBodyRef, bodyHtml, settingsApi.resolvedTheme);
 
   return (
     <CursorLineProvider markdownBodyRef={markdownBodyRef} relPath={relPath}>
-      {/* 目次は fixed なので場所を取らない。その分の幅をここで空け、残った幅の中で
+      {/* サイドバーは fixed なので場所を取らない。その分の幅をここで空け、残った幅の中で
           本文を中央寄せして左右の余白を揃える(余白の取り方はstyles.css)。 */}
       <div className="mdecho-layout">
-        <div className="mdecho-page mx-auto w-full max-w-[var(--mdecho-content-width)] p-8">
-          <Toolbar
-            relPath={relPath}
-            filePath={filePath}
-            entries={entries}
-            commentGroups={commentsApi.commentGroups}
-            clipboardFormat={settingsApi.clipboardFormat}
-            otherFileCount={commentsApi.otherFileCount}
-            deleteAllComments={commentsApi.deleteAllComments}
-            openSettings={settingsApi.openDialog}
-            themeMode={settingsApi.themeMode}
-            setThemeMode={settingsApi.setThemeMode}
-            changedLines={changedLines}
-            change={change}
-            readMode={readMode}
-            toggleReadMode={toggleReadMode}
-          />
+        <Toolbar
+          relPath={relPath}
+          filePath={filePath}
+          commentGroups={commentsApi.commentGroups}
+          clipboardFormat={settingsApi.clipboardFormat}
+          otherFileCount={commentsApi.otherFileCount}
+          changedLines={changedLines}
+          change={change}
+          toggleSidebar={sidebar.toggle}
+        />
+        <div className="mdecho-page mx-auto w-full max-w-[var(--mdecho-content-width)] p-8 max-md:px-3">
           {change && <ChangeBanner change={change} changedLines={changedLines} />}
           <div className="mdecho-content mb-1 flex">
             <LineNumberGutter
@@ -110,8 +110,25 @@ export function App({
           <LinkChoiceDialog markdownBodyRef={markdownBodyRef} />
         </div>
       </div>
-      <FileList entries={entries} relPath={relPath} commentCounts={commentsApi.commentCounts} />
-      <TableOfContents />
+      <Sidebar
+        sidebar={sidebar}
+        relPath={relPath}
+        entries={entries}
+        commentCount={commentsApi.commentGroups.reduce(
+          (total, group) => total + Array.from(group.comments).length,
+          0,
+        )}
+        otherFileCount={commentsApi.otherFileCount}
+        deleteAllComments={commentsApi.deleteAllComments}
+        readMode={readMode}
+        toggleReadMode={toggleReadMode}
+        themeMode={settingsApi.themeMode}
+        setThemeMode={settingsApi.setThemeMode}
+        openSettings={settingsApi.openDialog}
+      >
+        <FileList entries={entries} relPath={relPath} commentCounts={commentsApi.commentCounts} />
+        <TableOfContents onSelect={sidebar.closeOverlay} />
+      </Sidebar>
     </CursorLineProvider>
   );
 }

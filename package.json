@@ -31,7 +31,7 @@
     "build:cli": "bun run scripts/build-cli.ts",
     "prepublishOnly": "bun run build",
     "test": "bun test",
-    "test:e2e": "bun test ./e2e/readability.e2e.ts",
+    "test:e2e": "bun test ./e2e/readability.e2e.ts ./e2e/layout.e2e.ts",
     "typecheck:e2e": "tsc --noEmit -p e2e",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src frontend scripts e2e",

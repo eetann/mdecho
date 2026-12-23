@@ -156,7 +156,7 @@ export function HtmlCommentColumn({
       className="mdecho-html-comment-column relative min-h-0 w-full flex-1 overflow-clip"
       onWheel={handleWheel}
     >
-      <div ref={innerRef} className="absolute inset-x-0 top-0">
+      <div ref={innerRef} className="absolute top-0 right-3 left-6">
         {keys.map((key) => {
           const { startLine, endLine } = parseKey(key);
           const isEditing = editing.has(key);
@@ -167,7 +167,7 @@ export function HtmlCommentColumn({
                 if (node) itemRefs.current.set(key, node);
                 else itemRefs.current.delete(key);
               }}
-              className={`mdecho-comment-slot absolute inset-x-0 rounded-box transition-shadow ${
+              className={`mdecho-comment-slot absolute inset-x-0 transition-shadow ${
                 activeKey === key ? "ring-2 ring-primary/40" : ""
               }`}
               onClick={(event) => {

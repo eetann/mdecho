@@ -52,15 +52,15 @@ const SCROLL_KEY_PREFIX = "mdecho:htmlScroll:";
 
 /**
  * iframeのHTMLへ差し込む印のスタイル。HTMLの見た目を変えないよう、outlineだけで示す。
- * daisyUIの色変数はiframeの中に無いので、色は直に書く。
+ * daisyUIの色変数はiframeの中に無いので、既定のaccent(コメント)とprimary(カーソル)を直に書く。
  */
 const FRAME_CSS = `
-[${HTML_COMMENTED_ATTR}] { outline: 2px dashed rgba(217, 119, 6, 0.7) !important; outline-offset: 2px !important; }
-[${HTML_ACTIVE_ATTR}] { outline: 2px solid rgba(217, 119, 6, 0.9) !important; outline-offset: 2px !important; }
-[${HTML_CURSOR_ATTR}] { outline: 2px solid rgba(37, 99, 235, 0.75) !important; outline-offset: 2px !important; }
-::highlight(${MARK_HIGHLIGHTS.commented.name}) { background-color: rgba(217, 119, 6, 0.18); }
-::highlight(${MARK_HIGHLIGHTS.active.name}) { background-color: rgba(217, 119, 6, 0.35); }
-::highlight(${MARK_HIGHLIGHTS.cursor.name}) { background-color: rgba(37, 99, 235, 0.25); }
+[${HTML_COMMENTED_ATTR}] { outline: 2px dashed rgba(161, 42, 118, 0.7) !important; outline-offset: 2px !important; }
+[${HTML_ACTIVE_ATTR}] { outline: 2px solid rgba(161, 42, 118, 0.9) !important; outline-offset: 2px !important; }
+[${HTML_CURSOR_ATTR}] { outline: 2px solid rgba(0, 112, 124, 0.75) !important; outline-offset: 2px !important; }
+::highlight(${MARK_HIGHLIGHTS.commented.name}) { background-color: rgba(161, 42, 118, 0.18); }
+::highlight(${MARK_HIGHLIGHTS.active.name}) { background-color: rgba(161, 42, 118, 0.35); }
+::highlight(${MARK_HIGHLIGHTS.cursor.name}) { background-color: rgba(0, 112, 124, 0.25); }
 `;
 
 interface HighlightLike {

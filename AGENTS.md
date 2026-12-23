@@ -70,6 +70,7 @@ test("hello world", () => {
 `e2e/readability.e2e.ts`が実際のブラウザで測って確かめる。`frontend/styles.css`や本文のHTMLを変えたら
 `bun run build`のあとに`bun run test:e2e`を実行すること(初回だけ`bunx playwright install chromium`が要る)。
 
+- サイドバーと上端のツールバーの操作は`e2e/layout.e2e.ts`が確かめる(同じコマンドで一緒に走る)
 - 色や余白の値そのものは固定していないので、デザインを変えても通るのが正しい。落ちたら検査を緩める前に施策が壊れていないか疑う
 - `MDECHO_E2E_CSS=<CSSのパス>`を付けると、そのCSSを当てた状態で検査できる
 - `bun run e2e/capture.ts <出力先>`で`examples/`のスクリーンショットを撮れる。変更の前後で見比べるのに使う

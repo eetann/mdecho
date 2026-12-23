@@ -16,7 +16,7 @@ import {
 import type { SettingsApi } from "../hooks/useSettings.ts";
 import type { LayoutSettings, LineBreakSettings } from "../lib/types.ts";
 import { FontCombobox } from "./FontCombobox.tsx";
-import { THEME_MODE_LABELS, THEME_MODE_ORDER } from "./Toolbar.tsx";
+import { THEME_MODE_LABELS, THEME_MODE_ORDER } from "./Sidebar.tsx";
 
 interface LineBreakItem {
   key: keyof LineBreakSettings;
@@ -83,7 +83,7 @@ const LAYOUT_ITEMS: LayoutItem[] = [
     key: "contentWidth",
     label: "本文の幅",
     description:
-      "行番号と左右の余白を含めた、本文の列全体の幅です。目次のぶんを空けた残りの幅に対して中央寄せします",
+      "行番号と左右の余白を含めた、本文の列全体の幅です。左のサイドバーを除いた残りの幅に対して中央寄せします",
     unit: "px",
     min: CONTENT_WIDTH_MIN,
     max: CONTENT_WIDTH_MAX,
@@ -302,7 +302,7 @@ function ThemeSection({ settings }: { settings: SettingsApi }) {
       <h3 className="font-semibold">配色</h3>
       <p className="mt-1 text-xs text-base-content/60">
         押すとすぐ反映し、そのまま設定ファイルへ保存します(下の「保存」を押す必要はありません)。
-        ツールバーのアイコンからも切り替えられます。
+        左端のアイコンからも切り替えられます。
       </p>
       <div className="mt-2 flex items-center gap-3">
         <div className="join">

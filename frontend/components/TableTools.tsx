@@ -147,7 +147,7 @@ export function TableTools({ tables }: { tables: TableHandle[] }) {
         createPortal(
           <button
             type="button"
-            className="mdecho-table-expand btn btn-ghost btn-xs text-base-content/50 hover:text-base-content"
+            className="mdecho-table-expand btn btn-ghost btn-xs text-base-content/75 hover:text-base-content"
             aria-label="テーブルを拡大表示"
             onClick={() => setExpandedId(table.id)}
           >

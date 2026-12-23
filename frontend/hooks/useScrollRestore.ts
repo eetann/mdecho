@@ -14,12 +14,12 @@ const STORAGE_KEY_PREFIX = "mdecho:scroll:";
 /**
  * 画面に見えている先頭とみなす基準線を、画面の上端から何rem下に置くか。
  *
- * sticky配置のツールバー(高さ4rem)の下端に合わせる(--mdecho-scroll-margin-topと同じ値)。
+ * sticky配置のツールバー(高さ3rem)のすぐ下に合わせる(--mdecho-scroll-margin-topと同じ値)。
  * 画面の上端そのものを基準にしても復元後の見え方は変わらないが、基準になる要素が
  * ツールバーの裏に隠れたものになる。その行がファイルの書き換えで消えたときの寄せ先が、
  * 読んでいた場所から一段ズレてしまう。
  */
-const ANCHOR_LINE_REM = 4.5;
+const ANCHOR_LINE_REM = 3.75;
 
 /** 画面上の基準線の位置(px)。ブラウザの既定文字サイズが変わってもremとの関係を保つ */
 function anchorLine(): number {

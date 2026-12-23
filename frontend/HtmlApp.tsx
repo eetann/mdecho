@@ -5,6 +5,7 @@ import { HtmlCommentColumn } from "./components/HtmlCommentColumn.tsx";
 import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { QuoteButton } from "./components/QuoteButton.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
+import { Sidebar } from "./components/Sidebar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { useComments } from "./hooks/useComments.ts";
 import {
@@ -17,6 +18,7 @@ import {
 import { useLiveReload } from "./hooks/useLiveReload.ts";
 import { useReadMode } from "./hooks/useReadMode.ts";
 import { useSettings } from "./hooks/useSettings.ts";
+import { useSidebar } from "./hooks/useSidebar.ts";
 import { parseKey } from "./lib/comment-keys.ts";
 import { findAnchorIndex } from "./lib/html-targets.ts";
 import type { EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
@@ -50,6 +52,8 @@ export function HtmlApp({
   const commentsApi = useComments(relPath, filePath, source, entries);
   const settingsApi = useSettings(settings);
   const { readMode, toggleReadMode } = useReadMode(cliReadMode);
+  // HTMLでは目次を出さないので、サイドバーに出すのはファイル一覧だけ
+  const sidebar = useSidebar(entries.length > 1);
   const frame = useHtmlFrame({
     iframeRef,
     relPath,
@@ -85,35 +89,34 @@ export function HtmlApp({
 
   return (
     <>
-      <div className="mdecho-layout mdecho-html-layout flex h-screen flex-col gap-2 px-8 pt-4 pb-4">
+      <div className="mdecho-layout mdecho-html-layout flex h-screen flex-col">
         <Toolbar
           relPath={relPath}
           filePath={filePath}
-          entries={entries}
           commentGroups={commentsApi.commentGroups}
           clipboardFormat={settingsApi.clipboardFormat}
           otherFileCount={commentsApi.otherFileCount}
-          deleteAllComments={commentsApi.deleteAllComments}
-          openSettings={settingsApi.openDialog}
-          themeMode={settingsApi.themeMode}
-          setThemeMode={settingsApi.setThemeMode}
           // 変更箇所へ飛ぶ操作は本文のカーソルを使うMarkdown専用
           changedLines={[]}
           change={change}
-          readMode={readMode}
-          toggleReadMode={toggleReadMode}
+          toggleSidebar={sidebar.toggle}
+          fullWidth
         />
-        {change && <ChangeBanner change={change} changedLines={[]} />}
-        <div className="flex min-h-0 flex-1 gap-4">
+        {change && (
+          <div className="px-3 pt-3">
+            <ChangeBanner change={change} changedLines={[]} />
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1">
           <iframe
             ref={iframeRef}
             src={frameSrc}
             title={filePath}
             onLoad={frame.handleLoad}
             // HTMLが背景色を指定していないとき、ダークの配色の上で文字が読めなくならないようにする
-            className="mdecho-html-frame min-w-0 flex-1 rounded-box border border-base-300 bg-white"
+            className="mdecho-html-frame min-w-0 flex-1 border-r border-base-300 bg-white"
           />
-          <div className="flex w-80 flex-none flex-col">
+          <div className="flex w-80 flex-none flex-col max-lg:w-60">
             <HtmlCommentColumn
               frameWindow={frameWindow}
               targets={targets}
@@ -130,7 +133,7 @@ export function HtmlApp({
               deleteComment={commentsApi.deleteComment}
               focusLine={frame.setCursorByLine}
             />
-            <div className="max-h-[40%] flex-none overflow-y-auto">
+            <div className="max-h-[40%] flex-none overflow-y-auto px-3">
               <OutdatedComments
                 comments={commentsApi.outdatedComments}
                 clearOutdated={commentsApi.clearOutdatedComments}
@@ -141,7 +144,24 @@ export function HtmlApp({
         <SettingsDialog settings={settingsApi} />
       </div>
       <QuoteButton anchorRect={frame.selection?.rect ?? null} onClick={handleQuoteClick} />
-      <FileList entries={entries} relPath={relPath} commentCounts={commentsApi.commentCounts} />
+      <Sidebar
+        sidebar={sidebar}
+        relPath={relPath}
+        entries={entries}
+        commentCount={commentsApi.commentGroups.reduce(
+          (total, group) => total + Array.from(group.comments).length,
+          0,
+        )}
+        otherFileCount={commentsApi.otherFileCount}
+        deleteAllComments={commentsApi.deleteAllComments}
+        readMode={readMode}
+        toggleReadMode={toggleReadMode}
+        themeMode={settingsApi.themeMode}
+        setThemeMode={settingsApi.setThemeMode}
+        openSettings={settingsApi.openDialog}
+      >
+        <FileList entries={entries} relPath={relPath} commentCounts={commentsApi.commentCounts} />
+      </Sidebar>
     </>
   );
 }

@@ -17,8 +17,18 @@ export interface Harness {
   close: () => Promise<void>;
 }
 
+export interface OpenOptions {
+  cwd?: string;
+  gitBase?: string;
+  /** 画面が描き終わったとみなす要素 */
+  ready?: string;
+}
+
 /** 既定の設定でサーバーを立て、先頭のファイルを開いたページを返す(ユーザーの設定ファイルは読まない) */
-export async function openMarkdown(files: string[]): Promise<Harness> {
+export async function openMarkdown(
+  files: string[],
+  { ready = ".mdecho-line-number", ...options }: OpenOptions = {},
+): Promise<Harness> {
   let server: StartServerResult | undefined;
   let browser: Browser | undefined;
   const close = async () => {
@@ -27,7 +37,10 @@ export async function openMarkdown(files: string[]): Promise<Harness> {
   };
   try {
     const extraCss = EXTRA_CSS_PATH ? await readFile(EXTRA_CSS_PATH, "utf-8") : "";
-    server = await startServer(files, { configFile: join(import.meta.dir, "unused.json") });
+    server = await startServer(files, {
+      ...options,
+      configFile: join(import.meta.dir, "unused.json"),
+    });
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
@@ -46,7 +59,7 @@ export async function openMarkdown(files: string[]): Promise<Harness> {
       });
     }
     await page.goto(server.url);
-    await page.locator(".mdecho-line-number").first().waitFor();
+    await page.locator(ready).first().waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     return { page, url: server.url, close };
   } catch (error) {

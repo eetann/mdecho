@@ -11,60 +11,63 @@
    [data-theme="…"] { --color-…: … } を注入してこの既定値を上書きする(src/styles/theme.ts)。
    どちらのテーマを当てるかはhtml要素の data-theme で決まり、system(OS追従)のときも
    <head>のブートスクリプトが解決済みの値を書くので、ここは2値だけを考えればよい。
-   色はGitHubのLight/Darkに合わせている。 */
+   エディタに寄せた青灰の地に、操作の青緑(primary)とコメントの赤紫(accent)だけを効かせている。
+   左端のアイコンの列はneutralで塗る。 */
 @plugin "daisyui/theme" {
   name: "light";
   default: true;
   color-scheme: light;
   --color-base-100: #ffffff;
-  --color-base-200: #f6f8fa;
-  --color-base-300: #d1d9e0;
-  --color-base-content: #1f2328;
-  --color-primary: #0969da;
+  --color-base-200: #f1f4f6;
+  --color-base-300: #cbd3da;
+  --color-base-content: #20272e;
+  --color-primary: #00707c;
   --color-primary-content: #ffffff;
-  --color-secondary: #8250df;
+  --color-secondary: #5b5bb0;
   --color-secondary-content: #ffffff;
-  --color-accent: #bf3989;
+  --color-accent: #a12a76;
   --color-accent-content: #ffffff;
-  --color-neutral: #24292f;
-  --color-neutral-content: #ffffff;
-  --color-info: #0969da;
+  --color-neutral: #2b3640;
+  --color-neutral-content: #d5dee5;
+  --color-info: #00707c;
   --color-info-content: #ffffff;
-  --color-success: #1a7f37;
+  --color-success: #1f7a4a;
   --color-success-content: #ffffff;
-  --color-warning: #9a6700;
+  --color-warning: #744b00;
   --color-warning-content: #ffffff;
-  --color-error: #cf222e;
+  --color-error: #c02637;
   --color-error-content: #ffffff;
-  --radius-field: 6px;
-  --radius-box: 6px;
+  --radius-selector: 0;
+  --radius-field: 0;
+  --radius-box: 0;
 }
 
 @plugin "daisyui/theme" {
   name: "dark";
   color-scheme: dark;
-  --color-base-100: #0d1117;
-  --color-base-200: #161b22;
-  --color-base-300: #30363d;
-  --color-base-content: #e6edf3;
-  --color-primary: #4493f8;
-  --color-primary-content: #0d1117;
-  --color-secondary: #a371f7;
-  --color-secondary-content: #0d1117;
-  --color-accent: #db61a2;
-  --color-accent-content: #0d1117;
-  --color-neutral: #6e7681;
-  --color-neutral-content: #f0f6fc;
-  --color-info: #4493f8;
-  --color-info-content: #0d1117;
-  --color-success: #3fb950;
-  --color-success-content: #0d1117;
-  --color-warning: #d29922;
-  --color-warning-content: #0d1117;
-  --color-error: #f85149;
-  --color-error-content: #0d1117;
-  --radius-field: 6px;
-  --radius-box: 6px;
+  --color-base-100: #1b2027;
+  --color-base-200: #242b33;
+  --color-base-300: #414c57;
+  --color-base-content: #dce3e9;
+  --color-primary: #55c7d1;
+  --color-primary-content: #0c2225;
+  --color-secondary: #a9a9f0;
+  --color-secondary-content: #16162e;
+  --color-accent: #f291c9;
+  --color-accent-content: #331024;
+  --color-neutral: #101419;
+  --color-neutral-content: #aebac4;
+  --color-info: #55c7d1;
+  --color-info-content: #0c2225;
+  --color-success: #74cf9d;
+  --color-success-content: #0c2417;
+  --color-warning: #e8b655;
+  --color-warning-content: #2a1e05;
+  --color-error: #ff8a86;
+  --color-error-content: #330a0a;
+  --radius-selector: 0;
+  --radius-field: 0;
+  --radius-box: 0;
 }
 
 @theme {
@@ -88,16 +91,16 @@
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
     monospace;
 
-  /* スクロールで行や見出しを画面に寄せるとき、sticky配置のツールバー(高さ4rem)の
+  /* スクロールで行や見出しを画面に寄せるとき、sticky配置のツールバー(高さ3rem)の
      下に潜らないよう上側に空ける余白。 */
-  --mdecho-scroll-margin-top: 4.5rem;
+  --mdecho-scroll-margin-top: 3.75rem;
 
-  /* 本文(ツールバー・行番号ガターを含む列)の最大幅。設定のlayout.contentWidthがあれば、
+  /* 本文(行番号ガターを含む列)の最大幅。設定のlayout.contentWidthがあれば、
      サーバーが<head>の末尾で上書きする(src/styles/layout.ts)。 */
   --mdecho-content-width: 1024px;
 
   /* 本文の文字サイズ。見出し・コード・行番号はどれもこれを基準にしたem指定なので、
-     ここを変えると読む列だけがまとめて拡縮する(ツールバーと目次は変わらない)。
+     ここを変えると読む列だけがまとめて拡縮する(ツールバーとサイドバーは変わらない)。
      設定のlayout.fontSizeがあれば、サーバーが<head>の末尾で上書きする。 */
   --mdecho-font-size: 16px;
 
@@ -107,20 +110,15 @@
      行間を広げたほうが段落の塊を追いやすい。
      既定を1.75に留めるのは、pのmargin-bottomが1em固定で行送りと一緒には伸びず、
      広げるほど段落の切れ目が行間に埋もれていくため。あわせて1.9まで上げると
-     本文の行送り(30.4px)がh2自身の行送り(24px×1.25=30px)を超えて、見出しより
+     本文の行送り(30.4px)がh2自身の行送り(23.2px×1.25=29px)を超えて、見出しより
      本文のほうが緩く組まれた状態になる。
      設定のlayout.lineHeightがあれば、サーバーが<head>の末尾で上書きする。 */
   --mdecho-line-height: 1.75;
 
-  /* 目次のために右側へ空けておく幅。目次はfixedで right-8(2rem) + w-48(12rem) を
-     占めるため、本文との間に余白が残るよう14remより広く取る。 */
-  --mdecho-toc-column: 16rem;
-
-  /* ファイル一覧の幅。境界のドラッグで変えられ、FileListがこの値を上書きする。 */
-  --mdecho-file-list-width: 12rem;
-  /* ファイル一覧のために左側へ空けておく幅。目次と同じく left-8 + 一覧の幅 を占めるので、
-     目次と同じだけ(2rem余分に)本文との間に余白を残す。 */
-  --mdecho-file-list-column: calc(var(--mdecho-file-list-width) + 4rem);
+  /* 左端のアイコンの列の幅 */
+  --mdecho-rail-width: 3rem;
+  /* アイコンの隣に開くパネルの幅。境界のドラッグで変えられ、Sidebarがこの値を上書きする。 */
+  --mdecho-sidebar-width: 17rem;
 }
 
 /* ここから下は、上のテーマが持つ色トークンから導き出す本文用の色。
@@ -182,17 +180,45 @@
   --mdecho-comment-range-bg: color-mix(in oklab, var(--color-primary) 16%, transparent);
 }
 
-/* 目次はfixedで右端に浮いていて場所を取らないため、本文が下に潜らないよう右側を空ける。
+/* サイドバーのパネルの地。本文より一段沈める。 */
+:root {
+  --mdecho-panel: color-mix(in oklab, var(--color-base-300) 40%, var(--color-base-100));
+}
+
+/* ファイル一覧と目次で、今見ているものの行。 */
+:root {
+  --mdecho-selection: color-mix(in oklab, var(--color-primary) 20%, transparent);
+}
+
+/* コメントの帯の地。 */
+:root {
+  --mdecho-comment-surface: color-mix(in oklab, var(--color-accent) 10%, var(--color-base-100));
+}
+
+/* サイドバーはfixedで左端に貼り付いていて場所を取らないため、本文が下に潜らないよう左側を空ける。
    .mdecho-pageはこの中でmx-autoするので、残った幅の中で左右の余白が揃う。
-   目次が出る画面幅(xl)で、かつ見出しがあって目次が描画されているときだけ空ける。 */
-@media (min-width: 80rem) {
-  .mdecho-layout:has(~ .mdecho-toc) {
-    padding-right: var(--mdecho-toc-column);
+   本文に重ねて開いているあいだ(data-open)は、本文を動かさない。 */
+.mdecho-layout {
+  padding-left: var(--mdecho-rail-width);
+}
+
+.mdecho-layout:has(~ .mdecho-sidebar[data-docked]) {
+  padding-left: calc(var(--mdecho-rail-width) + var(--mdecho-sidebar-width));
+}
+
+/* さらに狭いときはアイコンの列も隠し、ツールバーのメニューボタンで一緒に開く。
+   カーソルを左端へ持っていっても開けるよう、見えない細い帯だけを残す。 */
+@media (width < 40rem) {
+  .mdecho-layout {
+    padding-left: 0;
   }
 
-  /* 複数のファイルを指定したときは、左にファイル一覧が出るので同じように空ける */
-  .mdecho-layout:has(~ .mdecho-file-list-panel) {
-    padding-left: var(--mdecho-file-list-column);
+  .mdecho-sidebar:not([data-open]) {
+    width: 0.5rem;
+  }
+
+  .mdecho-sidebar:not([data-open]) .mdecho-rail {
+    visibility: hidden;
   }
 }
 
@@ -249,19 +275,24 @@ body {
 }
 
 .markdown-body h1 {
-  font-size: 2em;
+  margin-top: 0;
+  font-size: 1.75em;
+  font-weight: 700;
   padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--color-base-300);
+  border-bottom: 2px solid var(--color-base-300);
 }
 
+/* 行送り(文字サイズ×1.25)が本文の行送り(1.75em)を下回ると、見出しのほうが詰まって見える。
+   1.4emがその境目なので、これより小さくしない。 */
 .markdown-body h2 {
-  font-size: 1.5em;
+  font-size: 1.45em;
+  font-weight: 700;
   padding-bottom: 0.3em;
   border-bottom: 1px solid var(--color-base-300);
 }
 
 .markdown-body h3 {
-  font-size: 1.25em;
+  font-size: 1.2em;
 }
 
 /* Tailwind Preflightがh1-h6のfont-sizeをinheritにリセットするため、
@@ -426,7 +457,6 @@ body {
   bottom: 10%;
   left: 3px;
   width: 2px;
-  border-radius: 1px;
   background: transparent;
 }
 
@@ -481,7 +511,6 @@ body {
   padding: 0.2em 0.4em;
   font-size: 0.9em;
   background: var(--mdecho-code-chip);
-  border-radius: 6px;
   font-family: var(--font-mono);
 }
 
@@ -493,8 +522,8 @@ body {
   margin: 1em 0;
   padding: 1em;
   overflow-x: auto;
-  border: 1px solid var(--color-base-300);
-  border-radius: 6px;
+  background: var(--color-base-200);
+  border-left: 3px solid var(--color-base-300);
   line-height: 1.45;
 }
 
@@ -559,8 +588,8 @@ body {
 
 /* Shikiには2テーマ分の色をCSS変数として持たせてある(src/markdown/render.tsのdefaultColor: false)。
    どちらを使うかをここで決めるので、配色を切り替えてもサーバーでHTMLを作り直さずに済む。
-   背景(--shiki-*-bg)はあえて使わない。透かしてページの地の色を出すことで、
-   罫線1本でブロックを示す今の見え方を両テーマで保てる。 */
+   背景(--shiki-*-bg)はあえて使わない。preの地(base-200)を出すことで、
+   色を設定で上書きしたときもブロックの地が追従する。 */
 .shiki,
 .shiki span {
   color: var(--shiki-light);
@@ -579,7 +608,6 @@ body {
   text-align: center;
   background: var(--color-base-100);
   border: 1px solid var(--color-base-300);
-  border-radius: 6px;
 }
 
 .markdown-body .mdecho-mermaid[data-mdecho-mermaid-rendered="done"] {
@@ -609,8 +637,8 @@ body {
 .markdown-body .mdecho-frontmatter {
   margin: 0 0 1.5em;
   font-size: 0.9em;
-  border: 1px solid var(--color-base-300);
-  border-radius: 6px;
+  background: var(--color-base-200);
+  border-left: 3px solid var(--color-base-300);
 }
 
 .markdown-body .mdecho-frontmatter-row {
@@ -629,22 +657,10 @@ body {
   border-top-style: dashed;
 }
 
-/* 枠の中なので、本文向けのカーソル表示(左へのはみ出し)を打ち消す。
-   角丸も外し、枠の角に接する最初と最後の行だけ下の規則で枠に合わせる */
+/* 枠の中なので、本文向けのカーソル表示(左へのはみ出し)を打ち消す */
 .markdown-body .mdecho-frontmatter-row[data-mdecho-cursor] {
   margin-left: 0;
   padding-left: 0.75em;
-  border-radius: 0;
-}
-
-.markdown-body .mdecho-frontmatter > :first-child {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
-}
-
-.markdown-body .mdecho-frontmatter > :last-child {
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
 }
 
 .markdown-body .mdecho-frontmatter-key {
@@ -676,7 +692,6 @@ body {
 .markdown-body .mdecho-frontmatter-chip {
   padding: 0 0.6em;
   background: var(--mdecho-code-chip);
-  border-radius: 999px;
 }
 
 .markdown-body .mdecho-frontmatter > .mdecho-comment-slot {
@@ -702,13 +717,11 @@ body {
    重なったときに、下地だけが増える関係を1か所で見比べられるようにするため。 */
 .mdecho-toc-item-cursor {
   background: var(--mdecho-cursor-bg);
-  border-radius: 4px;
 }
 
 .markdown-body [data-mdecho-cursor] {
   background: var(--mdecho-cursor-bg);
   box-shadow: inset 3px 0 0 var(--color-primary);
-  border-radius: 4px;
   scroll-margin-top: var(--mdecho-scroll-margin-top);
   scroll-margin-bottom: 3rem;
   /* 見出しなど文字サイズが大きい行でもガター側へはみ出す量を揃えるため、emではなくremで指定する */
@@ -717,7 +730,6 @@ body {
 }
 
 .markdown-body pre .line[data-mdecho-cursor] {
-  border-radius: 0;
   margin-inline: -1em;
   padding-inline: 1em;
   width: calc(100% + 2em);
@@ -735,7 +747,6 @@ body {
 .markdown-body tr[data-mdecho-comment-range] > td,
 .markdown-body tr[data-mdecho-comment-range] > th {
   background: var(--mdecho-comment-range-bg);
-  border-radius: 4px;
 }
 
 /* コメント入力中の対象行。保存するまで、どの行に対して書いているのかを本文側でも示す。
@@ -744,7 +755,6 @@ body {
 .markdown-body tr[data-mdecho-comment-active] > td,
 .markdown-body tr[data-mdecho-comment-active] > th {
   background: var(--mdecho-comment-active-bg);
-  border-radius: 4px;
 }
 
 .markdown-body td,
@@ -850,7 +860,6 @@ body {
   padding: 0.15em 0.35em;
   font-size: 0.9em;
   background: var(--mdecho-surface-strong);
-  border-radius: 6px;
   font-family: var(--font-mono);
 }
 
@@ -863,7 +872,6 @@ body {
   overflow-x: auto;
   white-space: pre;
   border: 1px solid var(--color-base-300);
-  border-radius: 6px;
   line-height: 1.45;
 }
 
@@ -880,4 +888,51 @@ body {
 
 .mdecho-comment-view-body-plain {
   white-space: pre-wrap;
+}
+
+/* HTMLを開いたとき、右の余白に並べるコメント。Markdownの帯と違って対象と離れて並ぶので、
+   枠を外した細い書き込みにして、対象の高さから引き出し線で結ぶ。
+   列が狭いぶん、文字も本文より一段小さくする。 */
+.mdecho-html-comment-column .mdecho-comment-slot {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.mdecho-html-comment-column .mdecho-comment-slot::before {
+  content: "";
+  position: absolute;
+  top: 0.65rem;
+  right: 100%;
+  width: 1.5rem;
+  border-top: 1px solid var(--color-accent);
+}
+
+.mdecho-html-comment-column .mdecho-comment-view,
+.mdecho-html-comment-column .mdecho-comment-editor {
+  padding: 0.1rem 0 0.1rem 0.75rem;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid var(--color-accent);
+}
+
+.mdecho-html-comment-column .mdecho-comment-line-ref {
+  padding: 0;
+  color: var(--color-accent);
+  background: transparent;
+}
+
+.mdecho-html-comment-column .mdecho-comment-view-body-row {
+  padding: 0;
+  color: var(--color-accent);
+}
+
+.mdecho-html-comment-column .mdecho-comment-actions {
+  padding-inline: 0;
+}
+
+.mdecho-html-comment-column textarea {
+  margin-inline: 0;
+  font-size: 14px;
+  line-height: 1.6;
 }
