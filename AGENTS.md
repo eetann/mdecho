@@ -64,6 +64,16 @@ test("hello world", () => {
 });
 ```
 
+### 読みやすさのE2E
+
+日本語を読みやすくする施策(文節での折り返し、和欧間のアキ、行間、塊の間隔、表の縞など)が効いているかは、
+`e2e/readability.e2e.ts`が実際のブラウザで測って確かめる。`frontend/styles.css`や本文のHTMLを変えたら
+`bun run build`のあとに`bun run test:e2e`を実行すること(初回だけ`bunx playwright install chromium`が要る)。
+
+- 色や余白の値そのものは固定していないので、デザインを変えても通るのが正しい。落ちたら検査を緩める前に施策が壊れていないか疑う
+- `MDECHO_E2E_CSS=<CSSのパス>`を付けると、そのCSSを当てた状態で検査できる
+- `bun run e2e/capture.ts <出力先>`で`examples/`のスクリーンショットを撮れる。変更の前後で見比べるのに使う
+
 ## Frontend
 
 `frontend/`はReact + Tailwind。サーバーはビルド済みの`dist/client/`を配信するだけで、HMRは無い。
