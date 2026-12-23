@@ -1,5 +1,5 @@
 /**
- * サイドバーと上端のツールバーの検査。
+ * サイドバーと、変更箇所の移動・コピーの置き場所の検査。
  * 実行には`bun run build`と`bunx playwright install chromium`が要る。
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
@@ -53,7 +53,7 @@ async function open(viewport: { width: number; height: number }, path = ""): Pro
   await page.mouse.move(viewport.width - 5, 400);
   await page.setViewportSize(viewport);
   await page.goto(harness.url + path);
-  await page.locator(".mdecho-toolbar").waitFor();
+  await page.locator("#mdecho-copy-button").waitFor();
 }
 
 const panel = () => page.locator(".mdecho-sidebar-panel");
@@ -66,30 +66,57 @@ beforeEach(async () => {
   await open(WIDE);
 });
 
-describe("上端のツールバー", () => {
-  test("変更箇所の移動とコピーが、スクロールしても右上に残る", async () => {
+const ACTIONS = [".mdecho-change-navigator", "#mdecho-copy-button"];
+
+async function collapse(): Promise<void> {
+  await page.getByRole("button", { name: "サイドバーを畳む" }).click();
+  await panel().waitFor({ state: "hidden" });
+}
+
+describe("変更箇所の移動とコピー", () => {
+  test("サイドバーが出ているときはその一番上にあり、上端のバーは出ない", async () => {
     await page.locator(".markdown-body h2").last().scrollIntoViewIfNeeded();
-    for (const selector of [".mdecho-change-navigator", "#mdecho-copy-button"]) {
+    const side = (await panel().boundingBox())!;
+    for (const selector of ACTIONS) {
       const box = (await page.locator(selector).boundingBox())!;
-      expect(box.y).toBeLessThan(48);
-      expect(box.x).toBeGreaterThan(WIDE.width / 2);
+      expect(box.y).toBeLessThan(100);
+      expect(box.x).toBeGreaterThanOrEqual(side.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(side.x + side.width);
     }
+    expect(await page.locator(".mdecho-toolbar").count()).toBe(0);
   });
 
-  test("コピーのボタンの右端が本文の右端と揃う", async () => {
+  for (const [name, prepare] of Object.entries({
+    狭い画面: () => open(NARROW),
+    畳んだとき: collapse,
+  })) {
+    test(`サイドバーが出ていないときは、スクロールしても画面の右上に残る(${name})`, async () => {
+      await prepare();
+      await page.locator(".markdown-body h2").last().scrollIntoViewIfNeeded();
+      for (const selector of ACTIONS) {
+        const box = (await page.locator(selector).boundingBox())!;
+        expect(box.y).toBeLessThan(48);
+        expect(box.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+      }
+    });
+  }
+
+  test("上端のバーでは、コピーのボタンの右端が本文の右端と揃う", async () => {
+    await collapse();
     await page.setViewportSize({ width: 2400, height: 900 });
     const right = (selector: string) =>
       page.locator(selector).evaluate((element) => element.getBoundingClientRect().right);
     expect(await right("#mdecho-copy-button")).toBeCloseTo(await right(".markdown-body"), 0);
   });
 
-  test("次の変更へ飛ぶと、変更した行がツールバーに隠れずに見える", async () => {
+  test("次の変更へ飛ぶと、変更した行が上端のバーに隠れずに見える", async () => {
+    await open(NARROW);
     await page.getByRole("button", { name: "next change" }).click();
-    const top = await page
-      .locator("[data-mdecho-cursor]")
-      .evaluate((element) => element.getBoundingClientRect().top);
-    expect(await page.locator("[data-mdecho-cursor]").textContent()).toContain("書き換えた");
-    expect(top).toBeGreaterThan(48);
+    const cursor = page.locator("[data-mdecho-cursor]");
+    expect(await cursor.textContent()).toContain("書き換えた");
+    expect(await cursor.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(
+      48,
+    );
   });
 });
 
@@ -141,6 +168,12 @@ describe("広い画面のサイドバー", () => {
     expect(await bodyLeft()).toBe(left);
     await page.mouse.move(900, 400);
     await panel().waitFor({ state: "hidden" });
+  });
+
+  test("畳んだ直後でも、ボタンからカーソルを動かせばクリックなしで目次が開く", async () => {
+    await collapse();
+    await page.mouse.move(24, 300, { steps: 5 });
+    await page.locator(".mdecho-toc").waitFor({ state: "visible" });
   });
 });
 

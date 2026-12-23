@@ -49,7 +49,7 @@ const RAIL_BUTTON_CLASS =
 
 /**
  * 画面の左端に置く、アイコンの列と、その隣のパネル(ファイル一覧と目次)。
- * よく使うコピーと変更箇所の移動は上のツールバーにあり、ここにはそれ以外の操作を置く。
+ * コピーと変更箇所の移動は、出しておけるときだけパネルの一番上に入れる(SidebarHeader)。
  */
 export function Sidebar({
   sidebar,
@@ -135,6 +135,13 @@ export function Sidebar({
         onPointerEnter={(event) => {
           // 指で触れただけでは開かない。本文を選択しながら左端へ来たときも邪魔しない
           if (event.pointerType === "mouse" && event.buttons === 0) sidebar.hoverStart();
+        }}
+        onPointerOver={(event) => {
+          // 畳むボタンを押した直後はカーソルがもう列の上にいて、onPointerEnterは来ない。
+          // ボタンから少し動かせば開くようにする(ボタンの上にいるあいだは、畳んだままにしておく)
+          if (overlayOpen || event.pointerType !== "mouse" || event.buttons !== 0) return;
+          if ((event.target as Element).closest(".mdecho-sidebar-toggle")) return;
+          sidebar.hoverStart();
         }}
         onPointerLeave={sidebar.hoverEnd}
       >

@@ -6,7 +6,7 @@ import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { QuoteButton } from "./components/QuoteButton.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
-import { Toolbar } from "./components/Toolbar.tsx";
+import { SidebarHeader, Toolbar, type ToolbarProps } from "./components/Toolbar.tsx";
 import { useComments } from "./hooks/useComments.ts";
 import {
   type HtmlTarget,
@@ -87,21 +87,22 @@ export function HtmlApp({
     commentsApi.openEditor(selected.startLine, selected.endLine, 0, selected.text);
   }
 
+  // サイドバーの一番上か、画面の上端のどちらか片方に出す
+  const toolbarProps: ToolbarProps = {
+    relPath,
+    filePath,
+    commentGroups: commentsApi.commentGroups,
+    clipboardFormat: settingsApi.clipboardFormat,
+    otherFileCount: commentsApi.otherFileCount,
+    // 変更箇所へ飛ぶ操作は本文のカーソルを使うMarkdown専用
+    changedLines: [],
+    change,
+  };
+
   return (
     <>
       <div className="mdecho-layout mdecho-html-layout flex h-screen flex-col">
-        <Toolbar
-          relPath={relPath}
-          filePath={filePath}
-          commentGroups={commentsApi.commentGroups}
-          clipboardFormat={settingsApi.clipboardFormat}
-          otherFileCount={commentsApi.otherFileCount}
-          // 変更箇所へ飛ぶ操作は本文のカーソルを使うMarkdown専用
-          changedLines={[]}
-          change={change}
-          toggleSidebar={sidebar.toggle}
-          fullWidth
-        />
+        {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} fullWidth />}
         {change && (
           <div className="px-3 pt-3">
             <ChangeBanner change={change} changedLines={[]} />
@@ -160,6 +161,7 @@ export function HtmlApp({
         setThemeMode={settingsApi.setThemeMode}
         openSettings={settingsApi.openDialog}
       >
+        {sidebar.docked && <SidebarHeader {...toolbarProps} />}
         <FileList entries={entries} relPath={relPath} commentCounts={commentsApi.commentCounts} />
       </Sidebar>
     </>

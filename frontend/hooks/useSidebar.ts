@@ -5,8 +5,8 @@ import { useMediaQuery } from "./useMediaQuery.ts";
 /** サイドバーを本文の横に並べておく余裕がある幅 */
 const WIDE_MEDIA_QUERY = "(min-width: 80rem)";
 
-// 通りすがりのカーソルでは開かず、パネルの外へ少しはみ出しただけでは閉じないようにする
-const HOVER_OPEN_DELAY_MS = 120;
+// 左端を一瞬かすめただけでは開かず、パネルの外へ少しはみ出しただけでは閉じないようにする
+const HOVER_OPEN_DELAY_MS = 50;
 const HOVER_CLOSE_DELAY_MS = 300;
 
 /** hoverはカーソルが離れたら閉じる。heldはボタンで開いたもので、外を押すかEscまで開いておく */

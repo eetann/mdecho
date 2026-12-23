@@ -11,7 +11,7 @@ import { TableOfContents } from "./components/TableOfContents.tsx";
 import { TableTools } from "./components/TableTools.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
-import { Toolbar } from "./components/Toolbar.tsx";
+import { SidebarHeader, Toolbar, type ToolbarProps } from "./components/Toolbar.tsx";
 import { useCodeBlocks } from "./hooks/useCodeBlocks.ts";
 import { useComments } from "./hooks/useComments.ts";
 import { CursorLineProvider } from "./hooks/useCursorLine.tsx";
@@ -60,21 +60,23 @@ export function App({
   // 図の色はmermaid側のテーマが持っているので、本文の配色に合わせて描き直す
   useMermaid(markdownBodyRef, bodyHtml, settingsApi.resolvedTheme);
 
+  // サイドバーの一番上か、画面の上端のどちらか片方に出す
+  const toolbarProps: ToolbarProps = {
+    relPath,
+    filePath,
+    commentGroups: commentsApi.commentGroups,
+    clipboardFormat: settingsApi.clipboardFormat,
+    otherFileCount: commentsApi.otherFileCount,
+    changedLines,
+    change,
+  };
+
   return (
     <CursorLineProvider markdownBodyRef={markdownBodyRef} relPath={relPath}>
       {/* サイドバーは fixed なので場所を取らない。その分の幅をここで空け、残った幅の中で
           本文を中央寄せして左右の余白を揃える(余白の取り方はstyles.css)。 */}
       <div className="mdecho-layout">
-        <Toolbar
-          relPath={relPath}
-          filePath={filePath}
-          commentGroups={commentsApi.commentGroups}
-          clipboardFormat={settingsApi.clipboardFormat}
-          otherFileCount={commentsApi.otherFileCount}
-          changedLines={changedLines}
-          change={change}
-          toggleSidebar={sidebar.toggle}
-        />
+        {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} />}
         <div className="mdecho-page mx-auto w-full max-w-[var(--mdecho-content-width)] p-8 max-md:px-3">
           {change && <ChangeBanner change={change} changedLines={changedLines} />}
           <div className="mdecho-content mb-1 flex">
@@ -126,6 +128,7 @@ export function App({
         setThemeMode={settingsApi.setThemeMode}
         openSettings={settingsApi.openDialog}
       >
+        {sidebar.docked && <SidebarHeader {...toolbarProps} />}
         <FileList entries={entries} relPath={relPath} commentCounts={commentsApi.commentCounts} />
         <TableOfContents onSelect={sidebar.closeOverlay} />
       </Sidebar>
