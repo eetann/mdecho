@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ChangeBanner } from "./components/ChangeBanner.tsx";
+import { MarkdownChangeBanner } from "./components/ChangeBanner.tsx";
 import { CodeCopyButtons } from "./components/CodeCopyButtons.tsx";
 import { CommentLayer } from "./components/CommentLayer.tsx";
 import { FileList } from "./components/FileList.tsx";
@@ -78,7 +78,7 @@ export function App({
       <div className="mdecho-layout">
         {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} />}
         <div className="mdecho-page mx-auto w-full max-w-[var(--mdecho-content-width)] p-8 max-md:px-3">
-          {change && <ChangeBanner change={change} changedLines={changedLines} />}
+          {change && <MarkdownChangeBanner change={change} changedLines={changedLines} />}
           <div className="mdecho-content mb-1 flex">
             <LineNumberGutter
               markdownBodyRef={markdownBodyRef}

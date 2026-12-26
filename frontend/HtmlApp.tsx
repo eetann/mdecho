@@ -21,7 +21,7 @@ import { useSettings } from "./hooks/useSettings.ts";
 import { useSidebar } from "./hooks/useSidebar.ts";
 import { parseKey } from "./lib/comment-keys.ts";
 import { findAnchorIndex } from "./lib/html-targets.ts";
-import type { EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
+import type { ChangedLineRange, EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
 
 /**
  * HTMLファイルを開いたときの画面。HTMLはiframeにそのまま表示してレンダリングを任せ、
@@ -34,6 +34,7 @@ export function HtmlApp({
   relPath,
   entries,
   settings,
+  changedLines,
   change,
   cliReadMode,
 }: {
@@ -44,6 +45,7 @@ export function HtmlApp({
   relPath: string;
   entries: EntryFile[];
   settings: MdechoSettings;
+  changedLines: ChangedLineRange[];
   change: FileChange | undefined;
   cliReadMode: boolean;
 }) {
@@ -105,7 +107,7 @@ export function HtmlApp({
         {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} fullWidth />}
         {change && (
           <div className="px-3 pt-3">
-            <ChangeBanner change={change} changedLines={[]} />
+            <ChangeBanner change={change} changeCount={changedLines.length} />
           </div>
         )}
         <div className="flex min-h-0 flex-1">

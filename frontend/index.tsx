@@ -32,6 +32,7 @@ createRoot(rootEl).render(
       relPath={data.relPath}
       entries={data.entries}
       settings={data.settings}
+      changedLines={data.changedLines ?? []}
       change={data.change}
       cliReadMode={data.readMode ?? false}
     />

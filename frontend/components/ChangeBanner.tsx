@@ -17,12 +17,12 @@ const TONES = {
  */
 export function ChangeBanner({
   change,
-  changedLines,
+  changeCount,
 }: {
   change: FileChange;
-  changedLines: readonly ChangedLineRange[];
+  /** 変更が何か所に分かれているか */
+  changeCount: number;
 }) {
-  const changeCount = useChangedMarks(changedLines).length;
   const Icon = ICONS[change.status];
   return (
     <div
@@ -32,4 +32,18 @@ export function ChangeBanner({
       <span>{formatChangeSummary(change, changeCount)}</span>
     </div>
   );
+}
+
+/**
+ * Markdownの画面のバナー。か所数を、ガターの印や前後の変更へ飛ぶボタンと同じ単位で数える。
+ * 本文のカーソル(useCursorLine)を使うので、Markdownの画面でだけ描画すること。
+ */
+export function MarkdownChangeBanner({
+  change,
+  changedLines,
+}: {
+  change: FileChange;
+  changedLines: readonly ChangedLineRange[];
+}) {
+  return <ChangeBanner change={change} changeCount={useChangedMarks(changedLines).length} />;
 }

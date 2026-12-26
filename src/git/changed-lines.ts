@@ -69,7 +69,7 @@ export function countLines(content: string): number {
 
 /**
  * `<base>`とHEADのmerge-baseから作業ツリーまでに、absPathがどう変わったかを返す。
- * listChangedMarkdownと同じ基準で比べる。untrackedのファイルは、まるごと追加されたものとして扱う。
+ * listChangedDocsと同じ基準で比べる。untrackedのファイルは、まるごと追加されたものとして扱う。
  */
 export async function diffFile(base: string, absPath: string): Promise<FileDiff> {
   const cwd = dirname(absPath);

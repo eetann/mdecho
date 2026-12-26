@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
-import { listChangedMarkdown } from "./changed-markdown.ts";
+import { listChangedDocs } from "./changed-docs.ts";
 
 let repo: string;
 
@@ -17,7 +17,8 @@ async function commit(message: string) {
 }
 
 beforeEach(async () => {
-  repo = await mkdtemp(join(tmpdir(), "mdecho-git-"));
+  // macOSの一時ディレクトリはsymlinkなので、gitが返す実体のパスに揃える。
+  repo = await realpath(await mkdtemp(join(tmpdir(), "mdecho-git-")));
   await $`git init -q -b main && git config user.email t@example.com && git config user.name t`.cwd(
     repo,
   );
@@ -32,18 +33,20 @@ afterEach(async () => {
   await rm(repo, { recursive: true, force: true });
 });
 
-describe("listChangedMarkdown", () => {
-  test("@なら未コミットの変更とuntrackedの.mdを返し、削除と.md以外は含めない", async () => {
+describe("listChangedDocs", () => {
+  test("@なら未コミットの変更とuntrackedのMarkdown・HTMLを返し、削除とそれ以外の拡張子は含めない", async () => {
     await write("edit.md", "# edited\n");
     await write("new.md");
     await write("docs/nested.markdown");
+    await write("page.html");
     await write("note.txt");
     await rm(join(repo, "remove.md"));
 
-    expect(await listChangedMarkdown("@", repo)).toEqual([
+    expect(await listChangedDocs("@", repo)).toEqual([
       "docs/nested.markdown",
       "edit.md",
       "new.md",
+      "page.html",
     ]);
   });
 
@@ -51,13 +54,13 @@ describe("listChangedMarkdown", () => {
     await write(".gitignore", "ignored.md\n");
     await write("ignored.md");
 
-    expect(await listChangedMarkdown("@", repo)).toEqual([]);
+    expect(await listChangedDocs("@", repo)).toEqual([]);
   });
 
   test("リネームされたファイルは新しいパスで返す", async () => {
     await $`git mv old-name.md new-name.md`.cwd(repo);
 
-    expect(await listChangedMarkdown("@", repo)).toEqual(["new-name.md"]);
+    expect(await listChangedDocs("@", repo)).toEqual(["new-name.md"]);
   });
 
   test("ブランチ名を渡すとmerge-baseからの差分を返し、base側で進んだ分は含めない", async () => {
@@ -71,17 +74,17 @@ describe("listChangedMarkdown", () => {
     await $`git switch -q feature`.cwd(repo);
     await write("wip.md");
 
-    expect(await listChangedMarkdown("main", repo)).toEqual(["feature.md", "wip.md"]);
+    expect(await listChangedDocs("main", repo)).toEqual(["feature.md", "wip.md"]);
   });
 
   test("サブディレクトリから実行するとcwdからの相対パスで返す", async () => {
     await write("docs/a.md");
     await write("top.md");
 
-    expect(await listChangedMarkdown("@", join(repo, "docs"))).toEqual(["a.md", "../top.md"]);
+    expect(await listChangedDocs("@", join(repo, "docs"))).toEqual(["a.md", "../top.md"]);
   });
 
   test("存在しないbaseはgitのエラーメッセージで失敗する", async () => {
-    expect(listChangedMarkdown("no-such-branch", repo)).rejects.toThrow(/no-such-branch/);
+    expect(listChangedDocs("no-such-branch", repo)).rejects.toThrow(/no-such-branch/);
   });
 });

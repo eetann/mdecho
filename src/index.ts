@@ -9,7 +9,7 @@ import { fontLsCommand } from "./cli/font-command.ts";
 import { protectOptionValues } from "./cli/protect-option-values.ts";
 import { loadMdechoConfig } from "./config/load.ts";
 import { defaultConfigFile } from "./config/save.ts";
-import { listChangedMarkdown } from "./git/changed-markdown.ts";
+import { listChangedDocs } from "./git/changed-docs.ts";
 import { PACKAGE_ROOT } from "./package-root.ts";
 import { startServer } from "./server/start.ts";
 import { openBrowser } from "./system/open-browser.ts";
@@ -31,10 +31,10 @@ $ mdecho -f plan.md -f review.md
 $ mdecho -f docs
 $ mdecho -f "docs/**/*.md"
 
-# AIがたった今書いた(未コミットの)Markdownをまとめて読む。@はgitのHEADの別名
+# AIがたった今書いた(未コミットの)MarkdownとHTMLをまとめて読む。@はgitのHEADの別名
 $ mdecho --git @
 
-# PRで変更されたMarkdownをまとめて読む(mainとのmerge-baseから比べる)
+# PRで変更されたMarkdownとHTMLをまとめて読む(mainとのmerge-baseから比べる)
 $ gh pr checkout 123 && mdecho --git main
 
 # コメントを書かずに読むだけ(ダブルクリックで単語を選んでコピーできる)
@@ -64,7 +64,7 @@ $ mdecho docs list`,
     git: {
       type: "string",
       description:
-        "<base>とHEADのmerge-baseから作業ツリーまでに変更・追加されたMarkdownを開く(untrackedも含む)。未コミットの変更だけなら@、PRならmainのように指定する",
+        "<base>とHEADのmerge-baseから作業ツリーまでに変更・追加されたMarkdownとHTMLを開く(untrackedも含む)。未コミットの変更だけなら@、PRならmainのように指定する",
     },
     read: {
       type: "boolean",
@@ -107,13 +107,13 @@ $ mdecho docs list`,
     if (git !== undefined) {
       let changed: string[];
       try {
-        changed = await listChangedMarkdown(git);
+        changed = await listChangedDocs(git);
       } catch (error) {
         console.error(`git差分を取得できません: ${(error as Error).message}`);
         process.exit(1);
       }
       if (changed.length === 0) {
-        console.error(`${git}からの差分に変更されたMarkdownがありません`);
+        console.error(`${git}からの差分に変更されたMarkdownもHTMLもありません`);
         process.exit(1);
       }
       // -fや位置引数と併用されたときに同じファイルが2回並ばないようにする。

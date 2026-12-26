@@ -36,8 +36,10 @@ beforeAll(async () => {
   git("commit", "-qm", "init");
   sections[2] = "## 見出し3\n\n書き換えた本文です。\n";
   await writeFile(join(dir, "a.md"), `# 題名\n\n${sections.join("\n")}`);
+  await writeFile(join(dir, "c.html"), "<!doctype html><p>1つ目</p>\n<p>書き換えた2つ目</p>\n");
+  await writeFile(join(dir, "new.html"), "<!doctype html><p>新しい</p>\n");
   harness = await openMarkdown(
-    ["a.md", "b.md", "c.html"].map((name) => join(dir, name)),
+    ["a.md", "b.md", "c.html", "new.html"].map((name) => join(dir, name)),
     { cwd: dir, gitBase: "HEAD" },
   );
   page = harness.page;
@@ -120,6 +122,19 @@ describe("変更箇所の移動とコピー", () => {
   });
 });
 
+describe("--gitで開いたHTML", () => {
+  for (const [path, summary] of [
+    ["c.html", "+1 −1行・変更1か所"],
+    ["new.html", "新規ファイル(1行)"],
+  ] as const) {
+    test(`本文と、変わり方の一行が出る(${path})`, async () => {
+      await open(WIDE, path);
+      await page.frameLocator(".mdecho-html-frame").locator("p").first().waitFor();
+      expect(await page.locator(".mdecho-change-banner").textContent()).toBe(summary);
+    });
+  }
+});
+
 describe("広い画面のサイドバー", () => {
   test("境界のドラッグで幅が変わり、本文も動き、開き直しても残る", async () => {
     const before = (await panel().boundingBox())!;
@@ -139,10 +154,9 @@ describe("広い画面のサイドバー", () => {
   });
 
   test("HTMLの上でも境界をドラッグできる", async () => {
-    // --gitを付けたHTMLはまだ開けない(TASK-0055)ので、付けずに開く
     const html = await openMarkdown(
       ["c.html", "b.md"].map((name) => join(dir, name)),
-      { cwd: dir, ready: ".mdecho-html-frame" },
+      { cwd: dir, gitBase: "HEAD", ready: ".mdecho-html-frame" },
     );
     try {
       const target = html.page.locator(".mdecho-sidebar-panel");
