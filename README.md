@@ -27,6 +27,13 @@ bunx mdecho -f <file>
 
 ```bash
 mdecho -f <file>
+
+# ディレクトリやglobでまとめて開く
+mdecho -f docs
+mdecho -f "docs/**/*.md"
+
+# リポジトリのMarkdownとHTMLをすべて開く
+mdecho
 ```
 
 詳細なオプションは `mdecho --help` または `mdecho docs show cli-reference` を参照してください。

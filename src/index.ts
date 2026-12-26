@@ -1,10 +1,12 @@
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { cli, define } from "gunshi";
 import { renderHeader } from "gunshi/renderer";
 import { AGENT_HINT } from "./agent-hint.ts";
 import { docsCommand } from "./cli/docs-command.ts";
+import { expandPaths, listRepoDocs } from "./cli/expand-paths.ts";
 import { fontLsCommand } from "./cli/font-command.ts";
+import { protectOptionValues } from "./cli/protect-option-values.ts";
 import { loadMdechoConfig } from "./config/load.ts";
 import { defaultConfigFile } from "./config/save.ts";
 import { listChangedMarkdown } from "./git/changed-markdown.ts";
@@ -18,9 +20,16 @@ const command = define({
   examples: `# 基本的な使い方
 $ mdecho -f review.md
 
-# 複数のファイルを1つのタブで切り替えながら読む(位置引数ならシェルのglobも使える)
+# リポジトリのMarkdownとHTMLをすべて開く
+$ mdecho
+
+# 複数のファイルを1つのタブで切り替えながら読む
 $ mdecho docs/*.md
 $ mdecho -f plan.md -f review.md
+
+# ディレクトリやglobでまとめて指定する(globは引用符で囲む)
+$ mdecho -f docs
+$ mdecho -f "docs/**/*.md"
 
 # AIがたった今書いた(未コミットの)Markdownをまとめて読む。@はgitのHEADの別名
 $ mdecho --git @
@@ -44,12 +53,13 @@ $ mdecho docs list`,
       type: "string",
       short: "f",
       multiple: true,
-      description: "表示するMarkdownファイルのパス(複数回指定できる)",
+      description:
+        "表示するファイル・ディレクトリ・glob(複数回指定できる)。ディレクトリとglobはMarkdownとHTMLだけを開く。-fも位置引数も--gitも無ければ、リポジトリのMarkdownとHTMLをすべて開く",
     },
     files: {
       type: "positional",
       multiple: true,
-      description: "表示するMarkdownファイルのパス。-fと併用でき、-fの後ろに並ぶ",
+      description: "表示するファイル・ディレクトリ・glob。-fと併用でき、-fの後ろに並ぶ",
     },
     git: {
       type: "string",
@@ -84,7 +94,15 @@ $ mdecho docs list`,
   },
   run: async (ctx) => {
     const { file = [], files = [], git, read, open, splitSentences, singleNewline } = ctx.values;
-    const filePaths = [...file, ...files];
+    const paths = [...file, ...files];
+    const { filePaths, unmatched } = await expandPaths(paths);
+    if (unmatched.length > 0) {
+      for (const path of unmatched) {
+        console.error(`表示するファイルが見つかりません: ${path}`);
+      }
+      console.error(AGENT_HINT);
+      process.exit(1);
+    }
 
     if (git !== undefined) {
       let changed: string[];
@@ -103,29 +121,24 @@ $ mdecho docs list`,
       filePaths.push(...changed.filter((path) => !seen.has(resolve(path))));
     }
 
-    if (filePaths.length === 0) {
-      console.error("表示するファイルを指定してください(例: mdecho -f review.md)");
-      console.error(AGENT_HINT);
-      process.exit(1);
-    }
-    const missing = (
-      await Promise.all(
-        filePaths.map(async (path) =>
-          (await access(path).then(
-            () => true,
-            () => false,
-          ))
-            ? null
-            : path,
-        ),
-      )
-    ).filter((path) => path !== null);
-    if (missing.length > 0) {
-      for (const path of missing) {
-        console.error(`ファイルが見つかりません: ${path}`);
+    if (paths.length === 0 && git === undefined) {
+      let docs: string[] | undefined;
+      try {
+        docs = await listRepoDocs();
+      } catch (error) {
+        console.error(`リポジトリのファイルを取得できません: ${(error as Error).message}`);
+        process.exit(1);
       }
-      console.error(AGENT_HINT);
-      process.exit(1);
+      if (docs === undefined || docs.length === 0) {
+        console.error(
+          docs === undefined
+            ? "gitリポジトリの外では、表示するファイルを指定してください(例: mdecho -f review.md)"
+            : "リポジトリにMarkdownもHTMLもありません",
+        );
+        console.error(AGENT_HINT);
+        process.exit(1);
+      }
+      filePaths.push(...docs);
     }
 
     const loaded = await loadMdechoConfig();
@@ -168,11 +181,13 @@ const { version } = JSON.parse(await readFile(join(PACKAGE_ROOT, "package.json")
   version: string;
 };
 
-await cli(process.argv.slice(2), command, {
+const subCommands = { docs: docsCommand, "font-ls": fontLsCommand };
+
+await cli(protectOptionValues(process.argv.slice(2), Object.keys(subCommands)), command, {
   name: "mdecho",
   version,
   description: "AIが生成したMarkdownを、人間がレビューしやすくするためのCLIツール",
-  subCommands: { docs: docsCommand, "font-ls": fontLsCommand },
+  subCommands,
   // font-lsの出力はgrepなどに流す前提なので、ヘッダーでstdoutを汚さない。
   renderHeader: async (ctx) => (ctx.name === fontLsCommand.name ? "" : await renderHeader(ctx)),
   fallbackToEntry: true,
