@@ -277,6 +277,63 @@ describe("renderMarkdown - links", () => {
   });
 });
 
+describe("renderMarkdown - 自動リンクの終端", () => {
+  function links(html: string): string[] {
+    return Array.from(html.matchAll(/<a [^>]*>(.*?)<\/a>/g), (match) => match[1] ?? "");
+  }
+
+  test("全角の閉じ括弧でURLが終わり、後ろの文章はリンクにならない", async () => {
+    const html = await renderMarkdown(
+      "- リリースノート（https://expo.dev/changelog）と、そこからたどれる React Native の変更点",
+    );
+    expect(html).toContain('href="https://expo.dev/changelog"');
+    expect(links(html)).toEqual(["https://expo.dev/changelog"]);
+    expect(html).toContain("</a>）と、そこからたどれる React Native の変更点");
+  });
+
+  test("パスの無いURLも全角の約物で終わる", async () => {
+    expect(links(await renderMarkdown("「https://expo.dev」を見る"))).toEqual(["https://expo.dev"]);
+  });
+
+  test("URLの後ろの強調やコードが記法として効く", async () => {
+    const html = await renderMarkdown("（https://expo.dev/a）と**強調**と`code`");
+    expect(html).toMatch(/<strong[^>]*>強調<\/strong>/);
+    expect(html).toMatch(/<code[^>]*>code<\/code>/);
+  });
+
+  test("約物で区切ったURLはそれぞれリンクになる", async () => {
+    expect(links(await renderMarkdown("https://a.com/x、https://b.com/y。次の文"))).toEqual([
+      "https://a.com/x",
+      "https://b.com/y",
+    ]);
+    expect(links(await renderMarkdown("（www.a.com/x）と（www.b.com）"))).toEqual([
+      "www.a.com/x",
+      "www.b.com",
+    ]);
+  });
+
+  test("約物の手前にある半角の句読点もリンクから外れる", async () => {
+    expect(links(await renderMarkdown("(https://a.com/x).）と"))).toEqual(["https://a.com/x"]);
+  });
+
+  test("URL中の日本語と半角括弧はリンクに残る", async () => {
+    const url = "https://ja.wikipedia.org/wiki/スター・ウォーズ_(映画)";
+    expect(links(await renderMarkdown(`${url} を見る`))).toEqual([url]);
+  });
+
+  test("記法で範囲を明示したリンクは約物を含んでいても切らない", async () => {
+    const html = await renderMarkdown("<https://a.com/x、y> [t](https://a.com/x、y)");
+    expect(links(html)).toEqual(["https://a.com/x、y", "t"]);
+    expect(html.match(/href="https:\/\/a\.com\/x%E3%80%81y"/g)?.length).toBe(2);
+  });
+
+  test("コメント本文でも同じ位置で終わる", async () => {
+    expect(links(await renderCommentMarkdown("（https://a.com/x）と、"))).toEqual([
+      "https://a.com/x",
+    ]);
+  });
+});
+
 describe("renderMarkdown - unsafe url", () => {
   test("javascript:リンクはhrefを失い、テキストだけが残る", async () => {
     const html = await renderMarkdown("[click](javascript:alert(1))");

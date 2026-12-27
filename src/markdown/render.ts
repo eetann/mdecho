@@ -17,6 +17,7 @@ import {
   type ResolveRelativeUrl,
   rehypeResolveRelativeUrl,
 } from "./plugins/rehype-resolve-relative-url.ts";
+import { remarkAutolinkBoundary } from "./plugins/remark-autolink-boundary.ts";
 import { remarkDataLine } from "./plugins/remark-data-line.ts";
 import { remarkFrontmatterCard } from "./plugins/remark-frontmatter-card.ts";
 import { remarkMermaid } from "./plugins/remark-mermaid.ts";
@@ -76,6 +77,7 @@ function createBodyProcessor(lineBreak: LineBreakConfig) {
     .use(remarkParse)
     .use(remarkFrontmatter)
     .use(remarkGfm)
+    .use(remarkAutolinkBoundary)
     .use(remarkFrontmatterCard)
     .use(sentencePlugins)
     .use(breakPlugins)
@@ -108,6 +110,7 @@ function getBodyProcessor(lineBreak: LineBreakConfig) {
 const commentProcessor = unified()
   .use(remarkParse)
   .use(remarkGfm)
+  .use(remarkAutolinkBoundary)
   .use(remarkBreaks)
   .use(remarkRehype)
   .use(rehypeBlockUnsafeUrl)
@@ -116,7 +119,11 @@ const commentProcessor = unified()
   .use(rehypeStringify);
 
 // フロントマターを見出しと誤認しないよう、本文と同じくremarkFrontmatterを通す。
-const titleProcessor = unified().use(remarkParse).use(remarkFrontmatter).use(remarkGfm);
+const titleProcessor = unified()
+  .use(remarkParse)
+  .use(remarkFrontmatter)
+  .use(remarkGfm)
+  .use(remarkAutolinkBoundary);
 
 function phrasingToText(nodes: PhrasingContent[]): string {
   return nodes
