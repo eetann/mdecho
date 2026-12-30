@@ -4,7 +4,7 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post-edit.sh", "timeout": 30 }
+          { "type": "command", "command": "POST_EDIT_DIRS='src frontend scripts' \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post-edit.sh", "timeout": 30 }
         ]
       }
     ]
