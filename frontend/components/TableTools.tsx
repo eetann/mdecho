@@ -63,18 +63,7 @@ function TableModal({ handle, onClose }: { handle: TableHandle; onClose: () => v
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    const { wrap, scroll } = handle;
-
-    // テーブルを抜き出しても本文の行位置がずれないよう、元の場所の高さを固定しておく
-    wrap.style.height = `${wrap.offsetHeight}px`;
-    body.append(scroll);
-    handle.relayout();
-
-    return () => {
-      wrap.append(scroll);
-      wrap.style.height = "";
-      handle.relayout();
-    };
+    return handle.moveInto(body);
   }, [handle]);
 
   // 拡大した時点でカーソルが表の外にいると、j/kを押しても動く先が見えない。表の先頭行へ寄せる。
@@ -137,9 +126,8 @@ export function TableTools({ tables }: { tables: TableHandle[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const expanded = tables.find((table) => table.id === expandedId) ?? null;
 
-  useEffect(() => {
-    if (expandedId !== null && !expanded) setExpandedId(null);
-  }, [expandedId, expanded]);
+  // 拡大中の表が本文から消えたら、同じidの表がまた現れても勝手に拡大しないようにする
+  if (expandedId !== null && !expanded) setExpandedId(null);
 
   return (
     <>

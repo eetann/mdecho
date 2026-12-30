@@ -1,5 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // AI がやりがちなごまかし（失敗を握りつぶす catch・決め打ちの待ち時間・本物を使わないテストなど）を止める。
+  // recommended は correctness と suspicious の組。restriction はコメントや scripts/ まで禁止するので入れない
+  "extends": ["./node_modules/@interfere/landmines/configs/recommended.json"],
   "plugins": [
     "typescript",
     "unicorn",
@@ -9,7 +12,10 @@
   "categories": {
     "correctness": "error"
   },
-  "rules": {},
+  "rules": {
+    // テストごとに git リポジトリやサーバーを立ち上げる書き方を止めるが、使い回すとテスト同士が影響し合う
+    "landmines/no-cold-start-in-test": "off"
+  },
   "env": {
     "builtin": true
   }

@@ -1,27 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import { provideSessionStorage } from "./session-storage.test-utils.ts";
 import { isViewed, loadViewed, saveViewed, toggleViewed } from "./viewed-store.ts";
 
-/** BunにはsessionStorageが無いので、必要な分だけ差し替える */
-class MemoryStorage {
-  private entries = new Map<string, string>();
-  getItem(key: string): string | null {
-    return this.entries.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.entries.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.entries.delete(key);
-  }
-}
-
-beforeEach(() => {
-  (globalThis as { sessionStorage?: unknown }).sessionStorage = new MemoryStorage();
-});
-
-afterEach(() => {
-  delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
-});
+provideSessionStorage();
 
 describe("viewed-store", () => {
   test("保存した既読を読み戻す", () => {

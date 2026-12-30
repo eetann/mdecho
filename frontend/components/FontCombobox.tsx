@@ -39,7 +39,7 @@ export function FontCombobox({
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const activeItemRef = useRef<HTMLLIElement>(null);
@@ -49,12 +49,9 @@ export function FontCombobox({
   });
 
   const candidates = useMemo(() => filterFonts(fonts, query, selected), [fonts, query, selected]);
+  // 候補が入れ替わって選択位置が範囲外になったら、先頭を選んでいるものとして扱う。
+  const activeIndex = selectedIndex < candidates.fonts.length ? selectedIndex : 0;
   const active = candidates.fonts[activeIndex];
-
-  // 候補が入れ替わったときに、選択位置が範囲外のまま残らないようにする。
-  useEffect(() => {
-    setActiveIndex((current) => (current < candidates.fonts.length ? current : 0));
-  }, [candidates.fonts.length]);
 
   useEffect(() => {
     activeItemRef.current?.scrollIntoView({ block: "nearest" });
@@ -103,7 +100,7 @@ export function FontCombobox({
     }
     onAdd(trimmed);
     setQuery("");
-    setActiveIndex(0);
+    setSelectedIndex(0);
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -118,7 +115,7 @@ export function FontCombobox({
         return;
       }
       const delta = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((current) => (current + delta + total) % total);
+      setSelectedIndex((activeIndex + delta + total) % total);
       return;
     }
     if (event.key === "Enter") {
@@ -149,7 +146,7 @@ export function FontCombobox({
           onFocus={() => setOpen(true)}
           onChange={(event) => {
             setQuery(event.target.value);
-            setActiveIndex(0);
+            setSelectedIndex(0);
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}

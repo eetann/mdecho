@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   HTML_CONTENT_LINE_ATTR,
   HTML_LINE_ATTR,
@@ -234,9 +234,12 @@ export function useHtmlFrame({
   const targetsRef = useRef<HtmlTarget[]>([]);
   const cursorRef = useRef<HtmlTarget | null>(null);
   const readModeRef = useRef(readMode);
-  readModeRef.current = readMode;
   const openEditorRef = useRef(openEditor);
-  openEditorRef.current = openEditor;
+  // iframeの中のイベントから、描画し終えた時点の最新の値を読めるようにする
+  useLayoutEffect(() => {
+    readModeRef.current = readMode;
+    openEditorRef.current = openEditor;
+  }, [readMode, openEditor]);
 
   const handleLoad = useCallback(() => {
     setFrameWindow(iframeRef.current?.contentWindow ?? null);
@@ -469,9 +472,12 @@ export function useHtmlFrame({
     };
   }, [frameWindow, relPath, iframeRef, setCursorTo]);
 
-  useEffect(() => {
+  // 選択したままモードを切り替えたときに、引用ボタンが出しっぱなしにならないようにする
+  const [prevReadMode, setPrevReadMode] = useState(readMode);
+  if (readMode !== prevReadMode) {
+    setPrevReadMode(readMode);
     if (readMode) setSelection(null);
-  }, [readMode]);
+  }
 
   return {
     handleLoad,

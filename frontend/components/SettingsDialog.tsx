@@ -119,9 +119,11 @@ function LayoutField({ item, settings }: { item: LayoutItem; settings: SettingsA
   const [typed, setTyped] = useState(String(value));
 
   // スライダー側で動かしたときは数値入力も追従させる。入力中(同じ数値)は書き換えない。
-  useEffect(() => {
-    setTyped((current) => (Number(current) === value ? current : String(value)));
-  }, [value]);
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (!Object.is(value, syncedValue)) {
+    setSyncedValue(value);
+    if (Number(typed) !== value) setTyped(String(value));
+  }
 
   function handleTyped(next: string) {
     setTyped(next);

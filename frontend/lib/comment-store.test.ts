@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   clearAllComments,
   type CommentStore,
@@ -6,39 +6,14 @@ import {
   loadOtherStores,
   saveComments,
 } from "./comment-store.ts";
+import { provideSessionStorage } from "./session-storage.test-utils.ts";
 import type { Comment } from "./types.ts";
-
-/** BunにはsessionStorageが無いので、必要な分だけ差し替える */
-class MemoryStorage {
-  private entries = new Map<string, string>();
-  get length(): number {
-    return this.entries.size;
-  }
-  key(index: number): string | null {
-    return Array.from(this.entries.keys())[index] ?? null;
-  }
-  getItem(key: string): string | null {
-    return this.entries.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.entries.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.entries.delete(key);
-  }
-}
 
 function comment(startLine: number, text: string): Comment {
   return { startLine, endLine: startLine, text };
 }
 
-beforeEach(() => {
-  (globalThis as { sessionStorage?: unknown }).sessionStorage = new MemoryStorage();
-});
-
-afterEach(() => {
-  delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
-});
+provideSessionStorage();
 
 describe("saveComments / loadComments", () => {
   test("保存したコメントを読み戻せる", () => {

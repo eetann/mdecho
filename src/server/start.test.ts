@@ -678,8 +678,7 @@ describe("startServer", () => {
 
     const res = await fetch(new URL("./events?path=%2Ffoo.md", running.url));
     const reader = res.body?.getReader();
-    expect(reader).toBeDefined();
-    if (!reader) return;
+    if (!reader) throw new Error("通知の応答に本文がありません");
 
     // 監視対象への追加が済む前の書き込みは取りこぼすため、届くまで書き換え続ける。
     // 通知側のデバウンスより間隔を長くしないと、待ち続けても発火しない。

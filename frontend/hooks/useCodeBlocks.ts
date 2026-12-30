@@ -76,6 +76,7 @@ export function useCodeBlocks(
     }
     if (partsList.length === 0) return;
 
+    // oxlint-disable-next-line react/set-state-in-effect -- portalの差し込み先は、本文のDOMを包んだ後でないと作れない
     setHandles(nextHandles);
 
     return () => {

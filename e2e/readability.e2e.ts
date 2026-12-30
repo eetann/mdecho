@@ -177,8 +177,9 @@ describe("文字と行間", () => {
   });
 
   test("行番号が、本文の1行目の文字と縦に揃う", async () => {
-    const measure = () =>
-      page.evaluate(() => {
+    // 行番号は本文の寸法が変わった次の描画で追従するため、直前の検査の影響が消えて揃うのを待つ
+    const aligned = await page.waitForFunction(
+      () => {
         const center = (element: Element) => {
           const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
           const range = document.createRange();
@@ -187,20 +188,20 @@ describe("文字と行間", () => {
           return rect.top + rect.height / 2;
         };
         const numbers = [...document.querySelectorAll(".mdecho-line-number")];
-        return ["h1", "h2", "h3", "blockquote p"].map((selector) => {
+        const gaps = ["h1", "h2", "h3", "blockquote p"].map((selector) => {
           const target = document.querySelector(`.markdown-body ${selector}`)!;
           const lineElement = target.closest("[data-line]") ?? target.querySelector("[data-line]")!;
           const line = lineElement.getAttribute("data-line");
           const number = numbers.find((element) => element.textContent === line)!;
           return Math.abs(center(number) - center(target));
         });
-      });
-    // 行番号は本文の寸法が変わった次の描画で追従するため、直前の検査の影響が消えるまで待つ
-    let gaps = await measure();
-    for (let retry = 0; retry < 20 && Math.max(...gaps) >= 2; retry += 1) {
-      await page.waitForTimeout(50);
-      gaps = await measure();
-    }
+        return gaps.every((gap) => gap < 2) ? gaps : null;
+      },
+      undefined,
+      { timeout: 3_000 },
+    );
+    const gaps = (await aligned.jsonValue())!;
+    expect(gaps).toHaveLength(4);
     for (const gap of gaps) expect(gap).toBeLessThan(2);
   });
 });

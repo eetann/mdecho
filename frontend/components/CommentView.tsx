@@ -16,11 +16,12 @@ export function CommentView({
   /** 本文が書き換わって付け先を失ったコメント。クリックで編集できないので見た目も変える */
   outdated?: boolean;
 }) {
-  const [renderedHtml, setRenderedHtml] = useState<string | null>(null);
+  const [rendered, setRendered] = useState<{ text: string; html: string } | null>(null);
+  // 文面を書き換えた直後に、前の文面のHTMLを見せない
+  const renderedHtml = rendered?.text === text ? rendered.html : null;
 
   useEffect(() => {
     let cancelled = false;
-    setRenderedHtml(null);
 
     (async () => {
       try {
@@ -31,7 +32,7 @@ export function CommentView({
         });
         if (!response.ok) return;
         const data = (await response.json()) as { html: string };
-        if (!cancelled) setRenderedHtml(data.html);
+        if (!cancelled) setRendered({ text, html: data.html });
       } catch {
         // ネットワークエラー時などはプレーンテキスト表示のままにする
       }

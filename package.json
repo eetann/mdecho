@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@gunshi/docs": "^0.37.1",
+    "@interfere/landmines": "^0.5.0",
     "@types/bun": "latest",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
@@ -54,7 +55,7 @@
     "lucide-react": "^1.42.0",
     "mdast-util-to-hast": "^13.2.1",
     "oxfmt": "^0.60.0",
-    "oxlint": "^1.75.0",
+    "oxlint": "^1.99.0",
     "playwright": "^1.66.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

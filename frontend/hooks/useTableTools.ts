@@ -5,16 +5,14 @@ const STORAGE_KEY = "mdecho:tableColumnWidths";
 
 export interface TableHandle {
   id: string;
-  /** テーブルを包む外枠。拡大中に高さを固定してページのレイアウトずれを防ぐ */
-  wrap: HTMLElement;
   /** 横スクロールを担当する要素。拡大時はこれごとモーダルへ移動する */
   scroll: HTMLElement;
   /** 拡大ボタンをportalでマウントするための空div */
   toolsHost: HTMLElement;
   /** 列幅ドラッグのつまみをportalでマウントするためのヘッダーセル */
   headerCells: HTMLTableCellElement[];
-  /** 現在のコンテナ幅に合わせてカラム幅とフォントサイズを計算し直す */
-  relayout: () => void;
+  /** テーブルをcontainerへ移して、その幅で列幅を計算し直す。返り値を呼ぶと元の場所へ戻す */
+  moveInto: (container: HTMLElement) => () => void;
   setColumnWidth: (index: number, width: number) => void;
   resetColumnWidth: (index: number) => void;
 }
@@ -198,13 +196,22 @@ function applyWidths(parts: TableParts): void {
 function toHandle(parts: TableParts): TableHandle {
   return {
     id: parts.id,
-    wrap: parts.wrap,
     scroll: parts.scroll,
     toolsHost: parts.toolsHost,
     headerCells: parts.headerCells,
-    relayout: () => {
+    moveInto: (container) => {
+      const { wrap, scroll } = parts;
+      // テーブルを抜き出しても本文の行位置がずれないよう、元の場所の高さを固定しておく
+      wrap.style.height = `${wrap.offsetHeight}px`;
+      container.append(scroll);
       computeLayout(parts);
       applyWidths(parts);
+      return () => {
+        wrap.append(scroll);
+        wrap.style.height = "";
+        computeLayout(parts);
+        applyWidths(parts);
+      };
     },
     setColumnWidth: (index, width) => {
       // ドラッグ中は測り直さず、確定済みの自動幅に手動幅を上書きするだけにする
@@ -265,6 +272,7 @@ export function useTableTools(
     });
     for (const parts of partsList) observer.observe(parts.scroll);
 
+    // oxlint-disable-next-line react/set-state-in-effect -- portalの差し込み先は、本文のDOMを包んだ後でないと作れない
     setHandles(partsList.map(toHandle));
 
     return () => {

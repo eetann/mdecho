@@ -210,9 +210,11 @@ export function CommentLayer({
   }, [cursor, openEditor, readMode]);
 
   // 選択したままモードを切り替えたときに、引用ボタンが出しっぱなしにならないようにする
-  useEffect(() => {
+  const [prevReadMode, setPrevReadMode] = useState(readMode);
+  if (readMode !== prevReadMode) {
+    setPrevReadMode(readMode);
     if (readMode) setPendingSelection(null);
-  }, [readMode]);
+  }
 
   function handleQuoteClick() {
     if (!pendingSelection) return;

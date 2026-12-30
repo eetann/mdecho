@@ -212,14 +212,26 @@ describe("狭い画面のサイドバー", () => {
   }
 
   test("ボタンで開いたときはカーソルが離れても残り、Escで閉じる", async () => {
-    await open(PHONE);
-    await page.locator(".mdecho-toolbar .mdecho-sidebar-toggle").click();
-    await panel().waitFor({ state: "visible" });
-    await page.mouse.move(PHONE.width - 5, 500);
-    await page.waitForTimeout(500);
-    expect(await panel().isVisible()).toBe(true);
-    await page.keyboard.press("Escape");
-    await panel().waitFor({ state: "hidden" });
+    // 時計を差し替えるので、ほかのテストに影響しないよう別に開く
+    const phone = await openMarkdown([join(dir, "a.md")]);
+    try {
+      const target = phone.page.locator(".mdecho-sidebar-panel");
+      await phone.page.clock.install();
+      await phone.page.setViewportSize(PHONE);
+      await phone.page.goto(phone.url);
+      await phone.page.locator(".mdecho-toolbar .mdecho-sidebar-toggle").click();
+      await target.waitFor({ state: "visible" });
+      // いったんパネルに乗せないと、離れたことにならない
+      await target.hover();
+      await phone.page.mouse.move(PHONE.width - 5, 500);
+      // カーソルが離れてから閉じるまでの猶予(HOVER_CLOSE_DELAY_MS)が過ぎるまで時計を進める
+      await phone.page.clock.runFor(500);
+      expect(await target.isVisible()).toBe(true);
+      await phone.page.keyboard.press("Escape");
+      await target.waitFor({ state: "hidden" });
+    } finally {
+      await phone.close();
+    }
   });
 
   test("目次から見出しへ飛ぶと閉じる", async () => {

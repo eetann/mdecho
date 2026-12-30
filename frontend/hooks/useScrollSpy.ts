@@ -27,10 +27,7 @@ export function useScrollSpy(headings: readonly Element[]): number {
   // 本文が描画されたフレームでハイライトも確定させたいのでuseLayoutEffectを使う。
   // useEffectだと、読み込み直後に一度どこも光っていない目次が見える。
   useLayoutEffect(() => {
-    if (headings.length === 0) {
-      setActiveIndex(-1);
-      return;
-    }
+    if (headings.length === 0) return;
 
     let frame = 0;
 
@@ -67,5 +64,5 @@ export function useScrollSpy(headings: readonly Element[]): number {
     };
   }, [headings]);
 
-  return activeIndex;
+  return headings.length === 0 ? -1 : activeIndex;
 }
