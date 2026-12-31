@@ -26,7 +26,7 @@ export function FilePager({ entries, relPath }: { entries: EntryFile[]; relPath:
         >
           <span className="flex items-center gap-1 text-xs text-base-content/75">
             <ChevronLeft className="size-3.5" />
-            前のファイル
+            前へ
           </span>
           <span className="max-w-full truncate">{shortPath(previous.filePath)}</span>
         </a>
@@ -39,7 +39,7 @@ export function FilePager({ entries, relPath }: { entries: EntryFile[]; relPath:
           className="ml-auto flex min-w-0 max-w-1/2 flex-col items-end text-base-content/80 hover:text-base-content"
         >
           <span className="flex items-center gap-1 text-xs text-base-content/75">
-            次のファイル
+            次へ
             <ChevronRight className="size-3.5" />
           </span>
           <span className="max-w-full truncate">{shortPath(next.filePath)}</span>
