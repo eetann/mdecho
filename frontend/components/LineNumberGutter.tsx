@@ -4,6 +4,7 @@ import { useCommentHandle } from "../hooks/useCommentHandle.ts";
 import { useCommentMarks } from "../hooks/useCommentMarks.ts";
 import { useCursorLine } from "../hooks/useCursorLine.tsx";
 import { findChangedMarks } from "../lib/changed-marks.ts";
+import { isFoldedAway } from "../lib/section-fold.ts";
 import type { ChangedLineRange, Comment } from "../lib/types.ts";
 
 /** コメントの範囲を示す縦棒の共通スタイル。吹き出しアイコンと本文の間に引く。 */
@@ -18,6 +19,8 @@ interface LineNumberEntry {
   /** 行の頭から、本文の1行目の文字の中心までの距離。文字が無い要素(画像やhrなど)はnull */
   firstLineCenter: number | null;
   target: Element;
+  /** 畳んだ節の中にあって画面に出ていない */
+  hidden: boolean;
 }
 
 interface MarkBar {
@@ -103,6 +106,7 @@ export function LineNumberGutter({
             height: rect.height,
             firstLineCenter: center === null ? null : center - rect.top,
             target,
+            hidden: isFoldedAway(target),
           };
         }),
       );
@@ -121,8 +125,10 @@ export function LineNumberGutter({
 
   /** 行範囲を、ガターに引く縦棒の位置と長さに変換する。 */
   function toBar(startIndex: number, endIndex: number): MarkBar | null {
-    const start = entries[startIndex];
-    const end = entries[endIndex];
+    // 範囲の端が畳んだ中にあれば、見えている行だけを結ぶ
+    const shown = entries.slice(startIndex, endIndex + 1).filter((entry) => !entry.hidden);
+    const start = shown[0];
+    const end = shown.at(-1);
     if (!start || !end) return null;
     // hrのように高さがほぼ無い行でも棒として見えるようにする
     return { top: start.top, height: Math.max(end.top + end.height - start.top, 2) };
@@ -144,10 +150,11 @@ export function LineNumberGutter({
    * 次の行が始まる位置で切って、変わっていない子の横まで伸びないようにする。
    */
   function toChangedBar(startIndex: number, endIndex: number): MarkBar | null {
-    const start = entries[startIndex];
-    const end = entries[endIndex];
+    const shown = entries.slice(startIndex, endIndex + 1).filter((entry) => !entry.hidden);
+    const start = shown[0];
+    const end = shown.at(-1);
     if (!start || !end) return null;
-    const next = entries[endIndex + 1];
+    const next = entries.slice(endIndex + 1).find((entry) => !entry.hidden);
     const endBottom = end.top + end.height;
     const bottom = next && next.top > end.top ? Math.min(endBottom, next.top) : endBottom;
     return { top: start.top, height: Math.max(bottom - start.top, 2) };
@@ -194,6 +201,7 @@ export function LineNumberGutter({
         />
       )}
       {entries.map((entry, index) => {
+        if (entry.hidden) return null;
         const inRange =
           selected !== null && index >= selected.startIndex && index <= selected.endIndex;
         const showHandle = handle.hoveredIndex === index || inRange;

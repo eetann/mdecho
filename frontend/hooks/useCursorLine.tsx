@@ -15,6 +15,13 @@ import { findRestoreIndex, formatCursorKey, parseCursorKey } from "../lib/cursor
 import { clampToCursorScope, findCursorScope } from "../lib/cursor-scope.ts";
 import { computeLineParts, groupIndexAt, positionOfGroupIndex } from "../lib/line-group.ts";
 import { getOpenTableModal, isDialogOpen } from "../lib/modal.ts";
+import {
+  FOLD_EVENT,
+  isFoldedAway,
+  revealElement,
+  setupSections,
+  visibleStandIn,
+} from "../lib/section-fold.ts";
 import { excludeLinesCoveredBySentences } from "../lib/sentence-cover.ts";
 import { useScrollRestore } from "./useScrollRestore.ts";
 
@@ -53,17 +60,30 @@ export function isEditableTarget(el: Element | null): boolean {
   );
 }
 
+/** URLのフラグメントが指すid。無ければ空文字 */
+function hashId(hash: string): string {
+  const raw = hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function findHashElement(hash = location.hash): Element | null {
+  const id = hashId(hash);
+  return id === "" ? null : document.getElementById(id);
+}
+
 /** URLのフラグメントが指す見出しがtargetsの何番目かを返す。無ければ-1 */
 function findHashIndex(targets: readonly Element[]): number {
-  const raw = location.hash.slice(1);
-  if (raw === "") return -1;
-  let id: string;
-  try {
-    id = decodeURIComponent(raw);
-  } catch {
-    id = raw;
-  }
-  return targets.findIndex((el) => el.id === id);
+  const id = hashId(location.hash);
+  return id === "" ? -1 : targets.findIndex((el) => el.id === id);
+}
+
+function isReload(): boolean {
+  const [entry] = performance.getEntriesByType("navigation");
+  return (entry as PerformanceNavigationTiming | undefined)?.type === "reload";
 }
 
 function pickWinner(group: Element[]): Element {
@@ -142,6 +162,9 @@ export function CursorLineProvider({
       cursorIndexRef.current = clamped;
       const el = currentTargets[clamped];
       if (el) {
+        // 目次や変更箇所への移動で、行き先が畳んだ節の中にあれば開いてから寄せる
+        const root = markdownBodyRef.current;
+        if (root) revealElement(root, relPath, el);
         el.setAttribute(CURSOR_ATTR, "");
         el.scrollIntoView({ block: scrollBlock, inline: "nearest" });
         try {
@@ -155,7 +178,7 @@ export function CursorLineProvider({
       }
       for (const listener of cursorListenersRef.current) listener();
     },
-    [relPath],
+    [markdownBodyRef, relPath],
   );
 
   const moveCursor = useCallback(
@@ -171,7 +194,14 @@ export function CursorLineProvider({
         setCursor(scope ? scope.start : 0);
         return;
       }
-      const next = cursorIndexRef.current + delta;
+      // 畳んだ節の中の行は飛ばす。その先に見えている行が無ければ動かない
+      let next = cursorIndexRef.current + delta;
+      let target = targetsRef.current[next];
+      while (target && isFoldedAway(target)) {
+        next += delta;
+        target = targetsRef.current[next];
+      }
+      if (!target && !scope) return;
       setCursor(scope ? clampToCursorScope(next, scope) : next);
     },
     [setCursor],
@@ -181,6 +211,8 @@ export function CursorLineProvider({
     const root = markdownBodyRef.current;
     if (!root) return;
 
+    // カーソルとスクロール位置の復元が畳んだ後の高さで行われるよう、集める前に畳んでおく
+    setupSections(root, relPath);
     const collected = collectTargets(root);
     targetsRef.current = collected;
     setTargets(collected);
@@ -189,7 +221,9 @@ export function CursorLineProvider({
     // 目次から共有された`#見出し`付きのURLで開いたときは、そこをカーソル位置にする。
     // 本文はReactがマウントしてから描画するため、ブラウザ自身のフラグメント移動は間に合わない。
     const hashIndex = findHashIndex(collected);
-    if (hashIndex === -1) {
+    const hashTarget = collected[hashIndex];
+    // 目次から飛んだ後はURLに`#見出し`が残る。リロードでは、畳んだ状態の方を残す
+    if (!hashTarget || (isReload() && isFoldedAway(hashTarget))) {
       let stored: ReturnType<typeof parseCursorKey> = null;
       try {
         stored = parseCursorKey(sessionStorage.getItem(`${STORAGE_KEY_PREFIX}${relPath}`));
@@ -199,7 +233,8 @@ export function CursorLineProvider({
       const lines = collected.map((el) => Number(el.getAttribute("data-line")));
       const parts = computeLineParts(lines);
       const restoreIndex = findRestoreIndex(lines, parts, stored);
-      setCursor(restoreIndex === -1 ? 0 : restoreIndex);
+      const restored = collected[restoreIndex === -1 ? 0 : restoreIndex];
+      setCursor(restored ? collected.indexOf(visibleStandIn(restored)) : 0);
     } else {
       // 共有リンクを開いた直後は見出しが画面外なので、"nearest"ではなく先頭に寄せる。
       setCursor(hashIndex, "start");
@@ -222,14 +257,40 @@ export function CursorLineProvider({
     }
 
     function handleHashChange() {
+      const element = findHashElement();
+      const hidden = element !== null && isFoldedAway(element);
+      if (element && root) revealElement(root, relPath, element);
       const index = findHashIndex(targetsRef.current);
-      // スクロールはブラウザが済ませているので、ここではカーソルだけ合わせる。
+      // 開いていた行き先へのスクロールはブラウザが済ませているので、カーソルだけ合わせる。
       if (index !== -1) setCursor(index);
+      // 畳まれていた行き先へはブラウザが動けていないので、開いた後に寄せる
+      if (hidden) element.scrollIntoView({ block: "start" });
+    }
+
+    // ページ内リンクは、ブラウザが移動する前に行き先を開く。同じ`#見出し`をもう一度押したときは
+    // hashchangeが起きないため、クリックで見る
+    function handleLinkClick(event: MouseEvent) {
+      const anchor = (event.target as Element | null)?.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement) || !root) return;
+      if (anchor.pathname !== location.pathname || anchor.hash === "") return;
+      const element = findHashElement(anchor.hash);
+      if (element) revealElement(root, relPath, element);
+    }
+
+    // 畳んだ中にカーソルがあると、Enterで見えない行にコメントを開いてしまうので見出しへ移す
+    function handleFold() {
+      const current = targetsRef.current[cursorIndexRef.current];
+      if (!current || !isFoldedAway(current)) return;
+      setCursor(targetsRef.current.indexOf(visibleStandIn(current)));
     }
 
     document.addEventListener("keydown", handleKeydown);
     window.addEventListener("hashchange", handleHashChange);
+    document.addEventListener("click", handleLinkClick, true);
+    document.addEventListener(FOLD_EVENT, handleFold);
     return () => {
+      document.removeEventListener("click", handleLinkClick, true);
+      document.removeEventListener(FOLD_EVENT, handleFold);
       document.removeEventListener("keydown", handleKeydown);
       window.removeEventListener("hashchange", handleHashChange);
     };

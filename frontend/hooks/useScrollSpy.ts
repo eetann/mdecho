@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { findActiveHeadingIndex, isAtBottom } from "../lib/scroll-spy.ts";
+import { FOLD_EVENT, isFoldedAway } from "../lib/section-fold.ts";
 
 /**
  * 「今読んでいる位置」とみなす境界を、画面の上端から何rem下に置くか。
@@ -34,17 +35,18 @@ export function useScrollSpy(headings: readonly Element[]): number {
     function update() {
       frame = 0;
       const viewHeight = window.innerHeight;
-      setActiveIndex(
-        findActiveHeadingIndex({
-          tops: headings.map((heading) => heading.getBoundingClientRect().top),
-          threshold: readingLine(),
-          atBottom: isAtBottom({
-            scrollY: window.scrollY,
-            viewHeight,
-            scrollHeight: document.documentElement.scrollHeight,
-          }),
+      // 畳んだ節の中の小見出しは位置を持たないので除いて選び、目次の番号に戻す
+      const shown = headings.flatMap((heading, i) => (isFoldedAway(heading) ? [] : [i]));
+      const found = findActiveHeadingIndex({
+        tops: shown.map((i) => headings[i]?.getBoundingClientRect().top ?? 0),
+        threshold: readingLine(),
+        atBottom: isAtBottom({
+          scrollY: window.scrollY,
+          viewHeight,
+          scrollHeight: document.documentElement.scrollHeight,
         }),
-      );
+      });
+      setActiveIndex(shown[found] ?? -1);
     }
 
     // getBoundingClientRectはレイアウトの再計算を起こすので、scrollイベントの発火回数
@@ -57,7 +59,9 @@ export function useScrollSpy(headings: readonly Element[]): number {
     update();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    document.addEventListener(FOLD_EVENT, schedule);
     return () => {
+      document.removeEventListener(FOLD_EVENT, schedule);
       if (frame !== 0) cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);

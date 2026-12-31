@@ -17,6 +17,7 @@ const UI_SELECTORS = [
   ".mdecho-sidebar",
   ".mdecho-col-resizer",
   ".mdecho-outdated-comments",
+  ".mdecho-section-toggle",
 ];
 
 interface PendingSelection {

@@ -10,6 +10,7 @@ import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { TableOfContents } from "./components/TableOfContents.tsx";
 import { TableTools } from "./components/TableTools.tsx";
 import { TaskError } from "./components/TaskError.tsx";
+import { SectionToggles } from "./components/SectionToggles.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { SidebarHeader, Toolbar, type ToolbarProps } from "./components/Toolbar.tsx";
@@ -110,6 +111,11 @@ export function App({
             save={commentsApi.save}
             deleteComment={commentsApi.deleteComment}
             readMode={readMode}
+          />
+          <SectionToggles
+            markdownBodyRef={markdownBodyRef}
+            relPath={relPath}
+            comments={commentsApi.comments}
           />
           <OutdatedComments
             comments={commentsApi.outdatedComments}

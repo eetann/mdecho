@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { findRestoreIndex } from "../lib/cursor-restore.ts";
 import { computeLineParts } from "../lib/line-group.ts";
+import { isFoldedAway, visibleStandIn } from "../lib/section-fold.ts";
 import {
   findAnchorIndex,
   formatScrollAnchor,
@@ -46,10 +47,13 @@ export function useScrollRestore(relPath: string, targets: readonly Element[]): 
     function save() {
       frame = 0;
       const threshold = anchorLine();
-      const tops = targets.map((el) => el.getBoundingClientRect().top);
-      const index = findAnchorIndex(tops, threshold);
+      // 畳んだ節の中の行は位置を持たない(topが0になる)ので除いて探す
+      const shown = targets.flatMap((el, i) => (isFoldedAway(el) ? [] : [i]));
+      const tops = shown.map((i) => targets[i]?.getBoundingClientRect().top ?? 0);
+      const found = findAnchorIndex(tops, threshold);
+      const index = shown[found] ?? -1;
       const line = lines[index];
-      const top = tops[index];
+      const top = tops[found];
       if (line === undefined || top === undefined) return;
       try {
         sessionStorage.setItem(
@@ -74,7 +78,10 @@ export function useScrollRestore(relPath: string, targets: readonly Element[]): 
       if (!el) return;
       // カーソルの復元(useCursorLine)がすでに動かしている分があるため、絶対位置ではなく
       // 今の位置からの差で寄せる。
-      window.scrollBy(0, el.getBoundingClientRect().top - anchorLine() - stored.offset);
+      const shown = visibleStandIn(el);
+      // 覚えていた行が畳んだ中にあれば、その節の見出しを基準線に置く
+      const offset = shown === el ? stored.offset : 0;
+      window.scrollBy(0, shown.getBoundingClientRect().top - anchorLine() - offset);
     }
 
     // getBoundingClientRectはレイアウトの再計算を起こすので、scrollイベントの発火回数
@@ -85,7 +92,9 @@ export function useScrollRestore(relPath: string, targets: readonly Element[]): 
     }
 
     // `#見出し`付きのURLで開いたときは、リンクが指す場所の方を優先する。
-    if (location.hash === "") restore();
+    // ただし指す場所が畳んだままなら、そこへは寄せられないので読んでいた位置に戻す。
+    const hashTarget = targets.find((t) => `#${encodeURIComponent(t.id)}` === location.hash);
+    if (location.hash === "" || (hashTarget && isFoldedAway(hashTarget))) restore();
 
     window.addEventListener("scroll", schedule, { passive: true });
     return () => {
