@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PendingQuote } from "../hooks/useComments.ts";
+import { useIgnoreRestOfClick } from "../hooks/useIgnoreRestOfClick.ts";
 import { insertQuote } from "../lib/comment-text.ts";
 import { formatLineRef } from "../lib/line-ref.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -37,6 +38,7 @@ export function CommentEditor({
   const [text, setText] = useState(initialText);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useIgnoreRestOfClick();
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
