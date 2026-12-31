@@ -14,6 +14,7 @@ import { CODE_EVENT, isClippedAway, revealClipped, setupCodeBlocks } from "../li
 import { comparePriority } from "../lib/cursor-priority.ts";
 import { findRestoreIndex, formatCursorKey, parseCursorKey } from "../lib/cursor-restore.ts";
 import { clampToCursorScope, findCursorScope } from "../lib/cursor-scope.ts";
+import { isInteractiveTarget } from "../lib/interactive-target.ts";
 import { computeLineParts, groupIndexAt, positionOfGroupIndex } from "../lib/line-group.ts";
 import { getOpenTableModal, isDialogOpen } from "../lib/modal.ts";
 import {
@@ -251,13 +252,13 @@ export function CursorLineProvider({
       // 表の拡大表示だけは、開いている間もj/kを生かす(moveCursorが表の中に閉じ込める)
       if (isDialogOpen()) return;
 
-      if (event.key === "ArrowDown" || event.key === "j") {
-        event.preventDefault();
-        moveCursor(1);
-      } else if (event.key === "ArrowUp" || event.key === "k") {
-        event.preventDefault();
-        moveCursor(-1);
-      }
+      const down = event.key === "ArrowDown" || event.key === "j";
+      if (!down && event.key !== "ArrowUp" && event.key !== "k") return;
+      event.preventDefault();
+      // 行を移した後のEnterはコメントに使う。クリックしたリンクやボタンにフォーカスが残ると取られる
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && isInteractiveTarget(focused)) focused.blur();
+      moveCursor(down ? 1 : -1);
     }
 
     function handleHashChange() {

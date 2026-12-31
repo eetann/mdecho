@@ -4,6 +4,7 @@ import { useCommentSlots } from "../hooks/useCommentSlots.ts";
 import type { PendingQuote } from "../hooks/useComments.ts";
 import { useCursorLine } from "../hooks/useCursorLine.tsx";
 import { parseKey } from "../lib/comment-keys.ts";
+import { isInteractiveTarget } from "../lib/interactive-target.ts";
 import { getOpenTableModal, isDialogOpen } from "../lib/modal.ts";
 import type { Comment } from "../lib/types.ts";
 import { CommentSlot } from "./CommentSlot.tsx";
@@ -143,7 +144,7 @@ export function CommentLayer({
       if (isEditableTarget(document.activeElement)) return;
       if (isDialogOpen()) return;
       if (event.key !== "Enter") return;
-      if (readMode) return;
+      if (readMode || isInteractiveTarget(document.activeElement)) return;
       const target = cursor.getCurrentTarget();
       if (!target) return;
       // 表の拡大中は、その表の行にだけ反応する。外の行はモーダルの裏でエディタが開くだけになる。

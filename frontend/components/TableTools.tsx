@@ -137,6 +137,8 @@ export function TableTools({ tables }: { tables: TableHandle[] }) {
             type="button"
             className="mdecho-table-expand btn btn-ghost btn-xs text-base-content/75 hover:text-base-content"
             aria-label="テーブルを拡大表示"
+            // クリックでフォーカスが残ると、拡大した表でのEnterがコメントではなくこのボタンに行く
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => setExpandedId(table.id)}
           >
             <ExpandIcon />

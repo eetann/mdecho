@@ -8,6 +8,7 @@ import {
   splitTextLines,
   UNFOCUSABLE_TAGS,
 } from "../lib/html-targets.ts";
+import { isInteractiveTarget } from "../lib/interactive-target.ts";
 import { isDialogOpen } from "../lib/modal.ts";
 import { isEditableTarget } from "./useCursorLine.tsx";
 
@@ -102,9 +103,6 @@ export function removeMark(target: HtmlTarget, kind: MarkKind) {
 export function targetRect(target: HtmlTarget): DOMRect {
   return (target.range ?? target.el).getBoundingClientRect();
 }
-
-/** Enterで自分の動作をする要素。フォーカスがここにあるときはコメントを開かない */
-const INTERACTIVE_SELECTOR = "a[href],button,summary,select,[role=button],[role=link]";
 
 function lineOf(el: Element, attr: string): number {
   return Number(el.getAttribute(attr));
@@ -203,10 +201,6 @@ function scrollTargetIntoView(target: HtmlTarget) {
 function closestLined(node: Node | null): Element | null {
   const el = node?.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null);
   return el?.closest(`[${HTML_LINE_ATTR}]`) ?? null;
-}
-
-function isInteractive(el: Element | null): boolean {
-  return !!el?.closest(INTERACTIVE_SELECTOR);
 }
 
 /**
@@ -417,7 +411,7 @@ export function useHtmlFrame({
         const next = index === -1 ? 0 : index + (event.key === "j" ? 1 : -1);
         setCursorTo(list[Math.max(0, Math.min(next, list.length - 1))], true);
       } else if (event.key === "Enter") {
-        if (readModeRef.current || isInteractive(activeElement)) return;
+        if (readModeRef.current || isInteractiveTarget(activeElement)) return;
         const target = list[index];
         if (!target) return;
         event.preventDefault();
