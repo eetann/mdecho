@@ -9,6 +9,7 @@ import { MarkdownBody } from "./components/MarkdownBody.tsx";
 import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { TableOfContents } from "./components/TableOfContents.tsx";
 import { TableTools } from "./components/TableTools.tsx";
+import { TaskError } from "./components/TaskError.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { SidebarHeader, Toolbar, type ToolbarProps } from "./components/Toolbar.tsx";
@@ -21,6 +22,7 @@ import { useReadMode } from "./hooks/useReadMode.ts";
 import { useSettings } from "./hooks/useSettings.ts";
 import { useSidebar } from "./hooks/useSidebar.ts";
 import { useTableTools } from "./hooks/useTableTools.ts";
+import { useTaskCheckboxes } from "./hooks/useTaskCheckboxes.ts";
 import type { ChangedLineRange, EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
 
 /** 目次に載る見出しがあるか。無ければサイドバーに出すものが無い */
@@ -29,6 +31,7 @@ const HEADING_PATTERN = /<h[1-6][\s>]/;
 export function App({
   bodyHtml,
   source,
+  sourceHash,
   filePath,
   relPath,
   entries,
@@ -39,6 +42,7 @@ export function App({
 }: {
   bodyHtml: string;
   source: string;
+  sourceHash: string;
   filePath: string;
   relPath: string;
   entries: EntryFile[];
@@ -52,6 +56,11 @@ export function App({
   useLiveReload();
   const markdownBodyRef = useRef<HTMLElement | null>(null);
   const commentsApi = useComments(relPath, filePath, source, entries);
+  const tasks = useTaskCheckboxes(markdownBodyRef, bodyHtml, {
+    sourceHash,
+    hasOpenEditor: commentsApi.editing.size > 0,
+    applySource: commentsApi.applySource,
+  });
   const tables = useTableTools(markdownBodyRef, bodyHtml);
   const codeBlocks = useCodeBlocks(markdownBodyRef, bodyHtml);
   const settingsApi = useSettings(settings);
@@ -108,6 +117,7 @@ export function App({
           />
           <TableTools tables={tables} />
           <CodeCopyButtons codeBlocks={codeBlocks} />
+          <TaskError error={tasks.error} onClose={tasks.clearError} />
           <SettingsDialog settings={settingsApi} />
           <LinkChoiceDialog markdownBodyRef={markdownBodyRef} />
         </div>

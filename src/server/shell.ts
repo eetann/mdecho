@@ -69,6 +69,8 @@ export interface ShellData {
   bodyHtml: string;
   /** Markdownの原文。クライアントがリロードをまたいでコメントの行番号を付け替えるのに使う */
   source: string;
+  /** 表示した時点のファイルの内容のハッシュ。チェックの書き込みで、外で変わっていないかを確かめる */
+  sourceHash: string;
   /** `-f`に渡したパスと同じ書き方で表した、表示中ファイルのパス(クリップボード用) */
   filePath: string;
   /** Markdownのあるディレクトリを起点にした、表示中ファイルの相対パス */
@@ -118,6 +120,7 @@ export function renderShell(clientTemplate: string, data: ShellData): string {
     title,
     bodyHtml,
     source,
+    sourceHash,
     filePath,
     relPath,
     entries,
@@ -130,7 +133,7 @@ export function renderShell(clientTemplate: string, data: ShellData): string {
   const withData = clientTemplate.replace(
     DATA_SCRIPT_PATTERN,
     (_match, open: string, _oldContent: string, close: string) =>
-      `${open}${toInlineJson({ kind, frameSrc, title, bodyHtml, source, filePath, relPath, entries, settings, changedLines, change, readMode })}${close}`,
+      `${open}${toInlineJson({ kind, frameSrc, title, bodyHtml, source, sourceHash, filePath, relPath, entries, settings, changedLines, change, readMode })}${close}`,
   );
   const withTitle = withData.replace(
     TITLE_TAG_PATTERN,

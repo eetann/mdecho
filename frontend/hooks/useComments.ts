@@ -44,7 +44,8 @@ type CommentsAction =
   | { type: "save"; key: string; text: string; source: string }
   | { type: "delete"; key: string }
   | { type: "deleteAll" }
-  | { type: "clearOutdated" };
+  | { type: "clearOutdated" }
+  | { type: "replaceComments"; comments: Map<string, Comment> };
 
 /** keyのエディタを閉じる。アクティブだったものを閉じたら、アクティブなエディタは無しにする */
 function closeEditor(state: CommentsState, key: string): CommentsState {
@@ -124,6 +125,8 @@ export function commentsReducer(state: CommentsState, action: CommentsAction): C
       if (state.outdated.length === 0) return state;
       return { ...state, outdated: [] };
     }
+    case "replaceComments":
+      return { ...state, comments: action.comments };
     default:
       return state;
   }
@@ -138,9 +141,11 @@ export function commentsReducer(state: CommentsState, action: CommentsAction): C
 export function useComments(
   relPath: string,
   filePath: string,
-  source: string,
+  initialSource: string,
   entries: EntryFile[],
 ) {
+  // 画面からの書き込み(チェックの切り替え)で、表示中のまま原文が変わる。
+  const [source, setSource] = useState(initialSource);
   const [state, dispatch] = useReducer(commentsReducer, undefined, (): CommentsState => {
     const loaded = loadComments(relPath);
     // 前回保存してから原文が変わっていれば、行のずれに追従させ、書き換わった箇所はoutdatedに回す。
@@ -148,7 +153,7 @@ export function useComments(
     const remapped =
       loaded.source === undefined
         ? { comments: loaded.comments, outdated: [] }
-        : remapComments(loaded.comments, loaded.source, source);
+        : remapComments(loaded.comments, loaded.source, initialSource);
     return {
       comments: remapped.comments,
       outdated: [...loaded.outdated, ...remapped.outdated],
@@ -193,6 +198,26 @@ export function useComments(
     setOtherStores([]);
     dispatch({ type: "deleteAll" });
   }, []);
+
+  /**
+   * 行を増減させずに原文を書き換えたことを伝える。書き換えた行のコメントが
+   * 付け先を失わないよう、次の読み込みを待たずに新しい原文で保存し直す。
+   */
+  const applySource = useCallback(
+    (nextSource: string) => {
+      const comments = new Map(
+        Array.from(state.comments, ([key, comment]) => [
+          key,
+          { ...comment, originalText: sliceLines(nextSource, comment.startLine, comment.endLine) },
+        ]),
+      );
+      // 直後にリロードされるため、effectを待たずにここで書く。
+      saveComments(relPath, filePath, comments, { outdated: state.outdated, source: nextSource });
+      setSource(nextSource);
+      dispatch({ type: "replaceComments", comments });
+    },
+    [state.comments, state.outdated, relPath, filePath],
+  );
 
   const stores = useMemo<CommentStore[]>(
     () => [{ relPath, filePath, comments: state.comments }, ...otherStores],
@@ -240,5 +265,6 @@ export function useComments(
     deleteComment,
     deleteAllComments,
     clearOutdatedComments,
+    applySource,
   };
 }

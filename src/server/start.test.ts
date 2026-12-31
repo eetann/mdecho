@@ -826,3 +826,53 @@ describe("startServer", () => {
     expect(data.frameSrc).toBe("/docs/report.html?mdecho-frame=1");
   });
 });
+
+describe("POST /api/task", () => {
+  async function setup(files: Record<string, string>) {
+    dir = await mkdtemp(join(tmpdir(), "mdecho-test-"));
+    for (const [name, content] of Object.entries(files)) {
+      await writeFile(join(dir, name), content);
+    }
+    running = await startServer([join(dir, "doc.md")], { lineBreakOverride: NO_SPLIT });
+    const html = await (await fetch(running.url)).text();
+    const hash = (readInitialData(html) as unknown as { sourceHash: string }).sourceHash;
+    const post = (body: object, headers: Record<string, string> = {}) =>
+      fetch(new URL("/api/task", running?.url), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ path: "/", line: 1, checked: true, hash, ...body }),
+      });
+    return { post, read: (name: string) => readFile(join(dir ?? "", name), "utf-8") };
+  }
+
+  test("指定した行のチェックだけを書き換え、続けて次の書き込みもできる", async () => {
+    const { post, read } = await setup({ "doc.md": "- [ ] a\r\n- [ ] b\r\n" });
+    const first = await post({});
+    expect(first.status).toBe(200);
+    expect(await read("doc.md")).toBe("- [x] a\r\n- [ ] b\r\n");
+    const { hash } = (await first.json()) as { hash: string };
+    expect((await post({ line: 2, hash })).status).toBe(200);
+    expect(await read("doc.md")).toBe("- [x] a\r\n- [x] b\r\n");
+  });
+
+  test("表示した後に変わったファイルは書き換えない", async () => {
+    const { post, read } = await setup({ "doc.md": "- [ ] a\n" });
+    await writeFile(join(dir ?? "", "doc.md"), "- [ ] 足した行\n- [ ] a\n");
+    expect((await post({})).status).toBe(409);
+    expect(await read("doc.md")).toBe("- [ ] 足した行\n- [ ] a\n");
+  });
+
+  test("配信範囲の外、Markdown以外、項目でない行は書き換えない", async () => {
+    const { post, read } = await setup({ "doc.md": "本文\n", "a.txt": "- [ ] a\n" });
+    expect((await post({})).status).toBe(422);
+    expect((await post({ path: "/a.txt" })).status).toBe(404);
+    expect((await post({ path: "/../../etc/passwd" })).status).toBe(404);
+    expect(await read("a.txt")).toBe("- [ ] a\n");
+  });
+
+  test("別オリジンからの書き込みは弾く", async () => {
+    const { post, read } = await setup({ "doc.md": "- [ ] a\n" });
+    expect((await post({}, { Origin: "http://evil.example" })).status).toBe(403);
+    expect(await read("doc.md")).toBe("- [ ] a\n");
+  });
+});

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { afterPendingWrites } from "../lib/pending-write.ts";
 
 export function useLiveReload(): void {
   useEffect(() => {
@@ -11,7 +12,7 @@ export function useLiveReload(): void {
     };
     const handleReload = () => {
       console.info("[mdecho] change detected, reloading");
-      location.reload();
+      void afterPendingWrites().then(() => location.reload());
     };
 
     source.addEventListener("open", handleOpen);

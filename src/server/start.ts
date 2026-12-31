@@ -3,7 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { watch } from "chokidar";
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { AGENT_HINT_TROUBLESHOOTING } from "../agent-hint.ts";
 import { DEFAULT_CONFIG, type LineBreakConfig, type MdechoConfig } from "../config/defaults.ts";
@@ -12,6 +12,7 @@ import { defaultConfigFile, isWritableConfigFile, saveConfig } from "../config/s
 import { diffFile, type FileChange, type FileDiff } from "../git/changed-lines.ts";
 import { annotateHtmlLines, extractHtmlTitle } from "../html/annotate-lines.ts";
 import { extractTitle, renderCommentMarkdown, renderMarkdown } from "../markdown/render.ts";
+import { toggleTaskMarker } from "../markdown/toggle-task.ts";
 import { PACKAGE_ROOT } from "../package-root.ts";
 import { buildFontCss } from "../styles/font.ts";
 import { buildLayoutCss } from "../styles/layout.ts";
@@ -20,6 +21,7 @@ import { listSystemFonts } from "../system/fonts.ts";
 import { csrfGuard } from "./csrf.ts";
 import {
   createDocSpace,
+  type ResolvedDoc,
   isHtmlPath,
   isMarkdownPath,
   isRealPathWithinDir,
@@ -31,6 +33,11 @@ import { hostGuard } from "./host-guard.ts";
 import { createLiveReloadHub } from "./live-reload.ts";
 import { HTML_FRAME_QUERY, type ShellEntry, renderNotFoundPage, renderShell } from "./shell.ts";
 import { resolveServableAsset, STATIC_ASSET_HEADERS } from "./static-asset.ts";
+
+/** ページを返した時点の内容かを、書き込みの前に確かめるためのハッシュ */
+function hashOf(content: Buffer): string {
+  return createHash("sha1").update(content).digest("hex");
+}
 
 /** 行範囲を除いた、一覧やバナーに出す分だけの要約 */
 function toChange({ status, added, deleted }: FileDiff): FileChange {
@@ -132,7 +139,7 @@ export async function startServer(
           readFile(absPath).catch(() => undefined),
           diffOf(absPath),
         ]);
-        const hash = content === undefined ? "" : createHash("sha1").update(content).digest("hex");
+        const hash = content === undefined ? "" : hashOf(content);
         return diff === undefined ? { ...link, hash } : { ...link, hash, change: toChange(diff) };
       }),
     );
@@ -223,6 +230,87 @@ export async function startServer(
     return c.json({ html });
   });
 
+  /** 画面に出して良いドキュメントならtrue */
+  async function isViewableDoc(doc: ResolvedDoc): Promise<boolean> {
+    // `-f`で渡されたファイル自体は拡張子に関わらず扱う(`-f notes.txt`のようなケース)。
+    // ユーザーが明示的に指定したファイルなので、ディレクトリ外を指すsymlinkでも開く。
+    if (entryAbsPaths.has(doc.absPath)) return true;
+    if (!isMarkdownPath(doc.relPath) && !isHtmlPath(doc.relPath)) return false;
+    // ディレクトリの中に置かれた、外を指すsymlink(`link.md -> /etc/passwd`)は
+    // resolveDocの境界チェックを通り抜けるため、読む直前に実体で確かめ直す。
+    return isRealPathWithinDir(doc.root.rootDir, doc.absPath);
+  }
+
+  // 同時に届いた書き込みがどちらもハッシュの確認を通らないよう、1件ずつ処理する。
+  let taskQueue: Promise<unknown> = Promise.resolve();
+
+  /** チェックリストの項目を切り替えて、元のファイルに書き込む */
+  async function writeTask(
+    doc: ResolvedDoc,
+    line: number,
+    checked: boolean,
+    expectedHash: string,
+  ): Promise<{ source: string; hash: string } | { status: 409 | 422; message: string }> {
+    const content = await readFile(doc.absPath);
+    if (hashOf(content) !== expectedHash) {
+      return {
+        status: 409,
+        message: "表示した後にファイルが変わったため、書き込みませんでした。再読み込みしてください",
+      };
+    }
+    let source: string;
+    try {
+      // UTF-8でないバイト列は書き戻すと壊れるので、読めた場合だけ書き換える。
+      source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(content);
+    } catch {
+      return { status: 422, message: "UTF-8でないファイルは書き換えられません" };
+    }
+    const next = toggleTaskMarker(source, line, checked);
+    if (next === undefined) {
+      return { status: 422, message: `${line}行目にチェックリストの項目がありません` };
+    }
+    const nextContent = Buffer.from(next, "utf-8");
+    await writeFile(doc.absPath, nextContent);
+    return { source: next, hash: hashOf(nextContent) };
+  }
+
+  app.post("/api/task", async (c) => {
+    let body: { path?: unknown; line?: unknown; checked?: unknown; hash?: unknown };
+    try {
+      body = (await c.req.json()) ?? {};
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return c.json({ message: `リクエストを解釈できません: ${message}` }, 400);
+    }
+    const { path, line, checked, hash } = body;
+    if (
+      typeof path !== "string" ||
+      typeof line !== "number" ||
+      !Number.isInteger(line) ||
+      typeof checked !== "boolean" ||
+      typeof hash !== "string"
+    ) {
+      return c.json({ message: "path、line、checked、hashを指定してください" }, 400);
+    }
+    const doc = resolveDoc(docSpace, path);
+    if (!doc || isHtmlPath(doc.relPath) || !(await isViewableDoc(doc))) {
+      return c.json({ message: "書き換えられるファイルではありません" }, 404);
+    }
+
+    const task = taskQueue.then(() => writeTask(doc, line, checked, hash));
+    taskQueue = task.catch(() => undefined);
+    try {
+      const result = await task;
+      if ("status" in result) {
+        return c.json({ message: result.message }, result.status);
+      }
+      return c.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return c.json({ message: `ファイルを書き換えられません: ${message}` }, 500);
+    }
+  });
+
   // `./foo.md`のようなドキュメントへのリンクも、同じサーバーでレンダリングして返す。
   // 静的ファイル配信より前に置かないと、.mdがoctet-streamとしてダウンロードされてしまう。
   app.get("*", async (c, next) => {
@@ -230,24 +318,16 @@ export async function startServer(
     if (!doc) {
       return next();
     }
-    // `-f`で渡されたファイル自体は拡張子に関わらず扱う(`-f notes.txt`のようなケース)。
-    // ユーザーが明示的に指定したファイルなので、ディレクトリ外を指すsymlinkでも開く。
     const isHtml = isHtmlPath(doc.relPath);
-    if (!entryAbsPaths.has(doc.absPath)) {
-      if (!isMarkdownPath(doc.relPath) && !isHtml) {
-        return next();
-      }
-      // ディレクトリの中に置かれた、外を指すsymlink(`link.md -> /etc/passwd`)は
-      // resolveDocの境界チェックを通り抜けるため、読む直前に実体で確かめ直す。
-      if (!(await isRealPathWithinDir(doc.root.rootDir, doc.absPath))) {
-        return next();
-      }
-    }
-
-    const source = await readFile(doc.absPath, "utf-8").catch(() => undefined);
-    if (source === undefined) {
+    if (!(await isViewableDoc(doc))) {
       return next();
     }
+
+    const content = await readFile(doc.absPath).catch(() => undefined);
+    if (content === undefined) {
+      return next();
+    }
+    const source = content.toString("utf-8");
 
     // HTMLはmdechoの画面(シェル)の中のiframeに表示する。iframeはこのURLに目印を付けて読みに来るので、
     // そのときだけHTML本体を返す。同じパスにしておくと、HTML中の相対パスがそのまま解決できる。
@@ -280,6 +360,7 @@ export async function startServer(
         title,
         bodyHtml,
         source,
+        sourceHash: hashOf(content),
         filePath: doc.displayPath,
         relPath: doc.relPath,
         entries: await buildShellEntries(),

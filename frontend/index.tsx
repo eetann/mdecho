@@ -40,6 +40,7 @@ createRoot(rootEl).render(
     <App
       bodyHtml={data.bodyHtml}
       source={data.source}
+      sourceHash={data.sourceHash}
       filePath={data.filePath}
       relPath={data.relPath}
       entries={data.entries}

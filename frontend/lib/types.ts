@@ -96,6 +96,8 @@ export interface MdechoInitialData {
   bodyHtml: string;
   /** Markdownの原文。リロードをまたいでコメントの行番号を付け替えるのに使う */
   source: string;
+  /** 表示した時点のファイルの内容のハッシュ(src/server/shell.tsのShellData.sourceHashと対応する) */
+  sourceHash: string;
   /** `-f`に渡したパスと同じ書き方で表した、表示中ファイルのパス(クリップボードに載る) */
   filePath: string;
   /** Markdownのあるディレクトリを起点にした、表示中ファイルの相対パス */
