@@ -1005,7 +1005,7 @@ body {
    列が狭いぶん、文字も本文より一段小さくする。 */
 .mdecho-html-comment-column .mdecho-comment-slot {
   margin: 0;
-  font-size: 14px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -1043,6 +1043,12 @@ body {
 
 .mdecho-html-comment-column textarea {
   margin-inline: 0;
-  font-size: 14px;
+  font-size: 12px;
   line-height: 1.6;
+}
+
+/* 同じ列の下に出すOutdatedのコメントも、文字の大きさを揃える。 */
+.mdecho-html-outdated h2,
+.mdecho-html-outdated .mdecho-comment-view {
+  font-size: 12px;
 }

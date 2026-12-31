@@ -135,6 +135,30 @@ describe("--gitで開いたHTML", () => {
   }
 });
 
+describe("HTMLのコメント列", () => {
+  test("コメントの文字は、入力中も表示中も12px", async () => {
+    const html = await openMarkdown([join(dir, "c.html")], {
+      cwd: dir,
+      ready: ".mdecho-html-frame",
+    });
+    try {
+      html.page.setDefaultTimeout(5_000);
+      const column = html.page.locator(".mdecho-html-comment-column");
+      const fontSize = (selector: string) =>
+        column.locator(selector).evaluate((element) => getComputedStyle(element).fontSize);
+      await html.page.frameLocator(".mdecho-html-frame").locator("p").first().click();
+      await html.page.keyboard.press("Enter");
+      await column.locator("textarea").fill("確認");
+      expect(await fontSize("textarea")).toBe("12px");
+      await column.locator(".mdecho-comment-save").click();
+      await column.locator(".mdecho-comment-view-body p").waitFor();
+      expect(await fontSize(".mdecho-comment-view-body p")).toBe("12px");
+    } finally {
+      await html.close();
+    }
+  });
+});
+
 describe("広い画面のサイドバー", () => {
   test("境界のドラッグで幅が変わり、本文も動き、開き直しても残る", async () => {
     const before = (await panel().boundingBox())!;

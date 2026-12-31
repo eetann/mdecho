@@ -136,7 +136,7 @@ export function HtmlApp({
               deleteComment={commentsApi.deleteComment}
               focusLine={frame.setCursorByLine}
             />
-            <div className="max-h-[40%] flex-none overflow-y-auto px-3">
+            <div className="mdecho-html-outdated max-h-[40%] flex-none overflow-y-auto px-3">
               <OutdatedComments
                 comments={commentsApi.outdatedComments}
                 clearOutdated={commentsApi.clearOutdatedComments}
