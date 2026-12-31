@@ -3,6 +3,7 @@ import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from "reac
 import { useCommentHandle } from "../hooks/useCommentHandle.ts";
 import { useCommentMarks } from "../hooks/useCommentMarks.ts";
 import { useCursorLine } from "../hooks/useCursorLine.tsx";
+import { CODE_EVENT, isClippedAway } from "../lib/code-block.ts";
 import { findChangedMarks } from "../lib/changed-marks.ts";
 import { isFoldedAway } from "../lib/section-fold.ts";
 import type { ChangedLineRange, Comment } from "../lib/types.ts";
@@ -19,7 +20,7 @@ interface LineNumberEntry {
   /** 行の頭から、本文の1行目の文字の中心までの距離。文字が無い要素(画像やhrなど)はnull */
   firstLineCenter: number | null;
   target: Element;
-  /** 畳んだ節の中にあって画面に出ていない */
+  /** 畳んだ節の中や、コードブロックの高さ制限の下にあって画面に出ていない */
   hidden: boolean;
 }
 
@@ -106,7 +107,7 @@ export function LineNumberGutter({
             height: rect.height,
             firstLineCenter: center === null ? null : center - rect.top,
             target,
-            hidden: isFoldedAway(target),
+            hidden: isFoldedAway(target) || isClippedAway(target),
           };
         }),
       );
@@ -117,7 +118,10 @@ export function LineNumberGutter({
     const resizeObserver = new ResizeObserver(render);
     resizeObserver.observe(root);
     window.addEventListener("resize", render);
+    // 折り返しの切り替えは、全体の高さを変えずに行の位置だけを動かすことがある
+    document.addEventListener(CODE_EVENT, render);
     return () => {
+      document.removeEventListener(CODE_EVENT, render);
       resizeObserver.disconnect();
       window.removeEventListener("resize", render);
     };

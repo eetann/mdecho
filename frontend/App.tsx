@@ -63,7 +63,7 @@ export function App({
     applySource: commentsApi.applySource,
   });
   const tables = useTableTools(markdownBodyRef, bodyHtml);
-  const codeBlocks = useCodeBlocks(markdownBodyRef, bodyHtml);
+  const codeBlocks = useCodeBlocks(markdownBodyRef, bodyHtml, relPath);
   const settingsApi = useSettings(settings);
   const { readMode, toggleReadMode } = useReadMode(cliReadMode);
   const sidebar = useSidebar(entries.length > 1 || HEADING_PATTERN.test(bodyHtml));

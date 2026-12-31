@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import { isClippedAway } from "../lib/code-block.ts";
 import { findRestoreIndex } from "../lib/cursor-restore.ts";
 import { computeLineParts } from "../lib/line-group.ts";
 import { isFoldedAway, visibleStandIn } from "../lib/section-fold.ts";
@@ -48,7 +49,7 @@ export function useScrollRestore(relPath: string, targets: readonly Element[]): 
       frame = 0;
       const threshold = anchorLine();
       // 畳んだ節の中の行は位置を持たない(topが0になる)ので除いて探す
-      const shown = targets.flatMap((el, i) => (isFoldedAway(el) ? [] : [i]));
+      const shown = targets.flatMap((el, i) => (isFoldedAway(el) || isClippedAway(el) ? [] : [i]));
       const tops = shown.map((i) => targets[i]?.getBoundingClientRect().top ?? 0);
       const found = findAnchorIndex(tops, threshold);
       const index = shown[found] ?? -1;

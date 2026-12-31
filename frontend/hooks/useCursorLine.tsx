@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { CODE_EVENT, isClippedAway, revealClipped, setupCodeBlocks } from "../lib/code-block.ts";
 import { comparePriority } from "../lib/cursor-priority.ts";
 import { findRestoreIndex, formatCursorKey, parseCursorKey } from "../lib/cursor-restore.ts";
 import { clampToCursorScope, findCursorScope } from "../lib/cursor-scope.ts";
@@ -165,6 +166,8 @@ export function CursorLineProvider({
         // 目次や変更箇所への移動で、行き先が畳んだ節の中にあれば開いてから寄せる
         const root = markdownBodyRef.current;
         if (root) revealElement(root, relPath, el);
+        // コードブロックの高さ制限で隠れた行なら、全体を開く
+        revealClipped(el, relPath);
         el.setAttribute(CURSOR_ATTR, "");
         el.scrollIntoView({ block: scrollBlock, inline: "nearest" });
         try {
@@ -213,6 +216,7 @@ export function CursorLineProvider({
 
     // カーソルとスクロール位置の復元が畳んだ後の高さで行われるよう、集める前に畳んでおく
     setupSections(root, relPath);
+    setupCodeBlocks(root, relPath);
     const collected = collectTargets(root);
     targetsRef.current = collected;
     setTargets(collected);
@@ -284,7 +288,16 @@ export function CursorLineProvider({
       setCursor(targetsRef.current.indexOf(visibleStandIn(current)));
     }
 
+    // 全体を閉じてカーソルの行が隠れたら、そのブロックの最初の行へ移す
+    function handleCodeChange() {
+      const current = targetsRef.current[cursorIndexRef.current];
+      if (!current || !isClippedAway(current)) return;
+      const pre = current.closest("pre");
+      setCursor(targetsRef.current.findIndex((el) => el.closest("pre") === pre));
+    }
+
     document.addEventListener("keydown", handleKeydown);
+    document.addEventListener(CODE_EVENT, handleCodeChange);
     window.addEventListener("hashchange", handleHashChange);
     document.addEventListener("click", handleLinkClick, true);
     document.addEventListener(FOLD_EVENT, handleFold);
@@ -292,6 +305,7 @@ export function CursorLineProvider({
       document.removeEventListener("click", handleLinkClick, true);
       document.removeEventListener(FOLD_EVENT, handleFold);
       document.removeEventListener("keydown", handleKeydown);
+      document.removeEventListener(CODE_EVENT, handleCodeChange);
       window.removeEventListener("hashchange", handleHashChange);
     };
   }, [markdownBodyRef, relPath, setCursor, moveCursor]);
