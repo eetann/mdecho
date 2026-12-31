@@ -1,4 +1,3 @@
-import rehypeShiki from "@shikijs/rehype";
 import type { Heading, PhrasingContent } from "mdast";
 import rehypeStringify from "rehype-stringify";
 import remarkBreaks from "remark-breaks";
@@ -17,6 +16,7 @@ import {
   type ResolveRelativeUrl,
   rehypeResolveRelativeUrl,
 } from "./plugins/rehype-resolve-relative-url.ts";
+import { rehypeShiki } from "./plugins/rehype-shiki.ts";
 import { remarkAutolinkBoundary } from "./plugins/remark-autolink-boundary.ts";
 import { remarkDataLine } from "./plugins/remark-data-line.ts";
 import { remarkFrontmatterCard } from "./plugins/remark-frontmatter-card.ts";
