@@ -295,18 +295,40 @@ body {
   font-size: 1.2em;
 }
 
-/* Tailwind Preflightがh1-h6のfont-sizeをinheritにリセットするため、
-   元々ブラウザのUAデフォルトに頼っていたh4-h6にも明示的なサイズを追加する。 */
-.markdown-body h4 {
+/* h4〜h6は本文より小さくすると階層が読み取れないので、サイズは本文に揃え、
+   左のバーの太さ・文字色・字間で段を分ける。
+   バーを疑似要素にするのは、borderやbox-shadowだとカーソル行の印と場所を取り合うため。 */
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
   font-size: 1em;
 }
 
-.markdown-body h5 {
-  font-size: 0.875em;
+.markdown-body h4 {
+  font-weight: 700;
+}
+
+.markdown-body h4::before,
+.markdown-body h5::before {
+  content: "";
+  display: inline-block;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.125em;
+  background: var(--mdecho-muted);
+}
+
+.markdown-body h4::before {
+  width: 6px;
+}
+
+.markdown-body h5::before {
+  width: 2px;
 }
 
 .markdown-body h6 {
-  font-size: 0.85em;
+  color: var(--mdecho-muted);
+  letter-spacing: 0.08em;
 }
 
 .markdown-body p {

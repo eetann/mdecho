@@ -149,6 +149,27 @@ describe("文字と行間", () => {
     expect(h2Pitch).toBeGreaterThanOrEqual(pitch);
   });
 
+  test("h4〜h6は本文より小さくせず、互いと本文を見分けられる", async () => {
+    const looks = await page.evaluate(() =>
+      ["p", "h4", "h5", "h6"].map((tag) => {
+        const element = document.querySelector(`.markdown-body ${tag}`)!;
+        const style = getComputedStyle(element);
+        return {
+          size: Number.parseFloat(style.fontSize),
+          // サイズ以外の手がかりだけを並べる
+          cue: [
+            style.fontWeight,
+            style.color,
+            style.letterSpacing,
+            getComputedStyle(element, "::before").width,
+          ].join(" "),
+        };
+      }),
+    );
+    for (const { size } of looks.slice(1)) expect(size).toBeGreaterThanOrEqual(looks[0]!.size);
+    expect(new Set(looks.map(({ cue }) => cue)).size).toBe(looks.length);
+  });
+
   test("文字サイズと行間の設定が、本文と行番号に効く", async () => {
     const result = await page.evaluate(() => {
       const root = document.documentElement;
@@ -303,6 +324,7 @@ async function readColors(theme: "light" | "dark") {
     const result = {
       body: pair(one("p")),
       heading: pair(one("h2")),
+      mutedHeading: pair(one("h6")),
       quote: pair(one("blockquote p")),
       link: pair(one("blockquote a")),
       tableHead: pair(one("th")),
@@ -338,6 +360,7 @@ describe.each(["light", "dark"] as const)("色(%s)", (theme) => {
     const colors = await readColors(theme);
     expect(contrast(colors.body)).toBeGreaterThanOrEqual(7);
     expect(contrast(colors.heading)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colors.mutedHeading)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colors.quote)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colors.link)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colors.tableHead)).toBeGreaterThanOrEqual(4.5);
