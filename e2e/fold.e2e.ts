@@ -22,7 +22,7 @@ const SOURCE = `# 題名
 
 ${filler}
 
-## 二章
+## 二章は一章より見出しの長い章
 
 二章の本文です。
 
@@ -82,10 +82,26 @@ describe("セクションの折りたたみ", () => {
     expect(await body("一章の本文です。").isVisible()).toBe(true);
   });
 
+  test("ボタンは見出しの長さや件数の表示によらず右端に揃う", async () => {
+    const iconRight = async (index: number) => {
+      const box = await toggle(index).locator("svg").boundingBox();
+      return (box?.x ?? 0) + (box?.width ?? 0);
+    };
+    expect(Math.abs((await iconRight(0)) - (await iconRight(1)))).toBeLessThan(1);
+    await body("一章の本文です。").dblclick();
+    await page.locator(".mdecho-comment-editor textarea").fill("確認");
+    await page.keyboard.press("Control+Enter");
+    await page.locator(".mdecho-comment-view").waitFor();
+    await toggle(0).click();
+    expect(Math.abs((await iconRight(0)) - (await iconRight(1)))).toBeLessThan(1);
+  });
+
   test("畳んだ中の行はj/kで飛ばす", async () => {
     await toggle(0).click();
     for (let i = 0; i < 3; i++) await page.keyboard.press("j");
-    expect(await page.locator("[data-mdecho-cursor]").textContent()).toBe("二章");
+    expect(await page.locator("[data-mdecho-cursor]").textContent()).toBe(
+      "二章は一章より見出しの長い章",
+    );
   });
 
   test("畳んだ中にあるコメントの件数が出る", async () => {

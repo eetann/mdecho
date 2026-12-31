@@ -292,11 +292,30 @@ body {
 }
 
 /* h2の節を畳むボタン。見出しの文字(目次に載る)を増やさないよう、件数は疑似要素で出す。 */
+/* 見出しの長さで位置が変わらないよう、右端に揃える。長い見出しが下に潜らないよう、その分を空ける */
+.markdown-body h2[data-mdecho-section] {
+  position: relative;
+  padding-right: 2rem;
+}
+
+.markdown-body h2[data-mdecho-section]:has([data-comment-count]) {
+  padding-right: 8rem;
+}
+
+/* 高さを見出しの1行分にして、折り返した見出しでは1行目に並べる */
+.mdecho-section-toggle-host {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 1.25em;
+}
+
 .mdecho-section-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.2em;
-  margin-left: 0.4em;
   padding: 0 0.25em;
   vertical-align: middle;
   border-radius: 0.25rem;
@@ -321,7 +340,7 @@ body {
   background: var(--mdecho-comment-surface);
 }
 
-.mdecho-section-toggle[data-comment-count]::after {
+.mdecho-section-toggle[data-comment-count]::before {
   content: "コメント " attr(data-comment-count) "件";
 }
 
