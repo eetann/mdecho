@@ -34,6 +34,9 @@ mdecho -f "docs/**/*.md"
 
 # リポジトリのMarkdownとHTMLをすべて開く
 mdecho
+
+# 更新日時の新しい順に並べる(--sort args(既定) / path / mtime)
+mdecho -f docs --sort mtime
 ```
 
 詳細なオプションは `mdecho --help` または `mdecho docs show cli-reference` を参照してください。

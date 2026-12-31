@@ -7,6 +7,7 @@ import { docsCommand } from "./cli/docs-command.ts";
 import { expandPaths, listRepoDocs } from "./cli/expand-paths.ts";
 import { fontLsCommand } from "./cli/font-command.ts";
 import { protectOptionValues } from "./cli/protect-option-values.ts";
+import { SORT_ORDERS, sortFiles } from "./cli/sort-files.ts";
 import { loadMdechoConfig } from "./config/load.ts";
 import { defaultConfigFile } from "./config/save.ts";
 import { listChangedDocs } from "./git/changed-docs.ts";
@@ -40,6 +41,9 @@ $ gh pr checkout 123 && mdecho --git main
 # コメントを書かずに読むだけ(ダブルクリックで単語を選んでコピーできる)
 $ mdecho -f runbook.md --read
 
+# 更新日時の新しい順に並べる(既定は指定した順)
+$ mdecho docs/*.md --sort mtime
+
 # ブラウザを自動で開かない
 $ mdecho -f review.md --no-open
 
@@ -65,6 +69,13 @@ $ mdecho docs list`,
       type: "string",
       description:
         "<base>とHEADのmerge-baseから作業ツリーまでに変更・追加されたMarkdownとHTMLを開く(untrackedも含む)。未コミットの変更だけなら@、PRならmainのように指定する",
+    },
+    sort: {
+      type: "enum",
+      choices: SORT_ORDERS,
+      default: "args",
+      description:
+        "ファイル一覧の並び順。argsは指定した順(ディレクトリ・globの中はパス順、引数なしはREADMEが先頭)、pathはすべてをパス順、mtimeは起動時点の更新日時が新しい順",
     },
     read: {
       type: "boolean",
@@ -93,7 +104,16 @@ $ mdecho docs list`,
     },
   },
   run: async (ctx) => {
-    const { file = [], files = [], git, read, open, splitSentences, singleNewline } = ctx.values;
+    const {
+      file = [],
+      files = [],
+      git,
+      sort,
+      read,
+      open,
+      splitSentences,
+      singleNewline,
+    } = ctx.values;
     const paths = [...file, ...files];
     const { filePaths, unmatched } = await expandPaths(paths);
     if (unmatched.length > 0) {
@@ -141,6 +161,8 @@ $ mdecho docs list`,
       filePaths.push(...docs);
     }
 
+    const sortedPaths = await sortFiles(filePaths, sort);
+
     const loaded = await loadMdechoConfig();
     const { config } = loaded;
     // 設定ファイルがまだ無い場合も、モーダルから保存できるよう既定の保存先を渡す。
@@ -149,7 +171,7 @@ $ mdecho docs list`,
       console.log(`Loaded config from ${loaded.configFile}`);
     }
 
-    const { url, close } = await startServer(filePaths, {
+    const { url, close } = await startServer(sortedPaths, {
       onAllTabsClosed: () => {
         console.log("すべてのタブが閉じられたため終了します");
         process.exit(0);
