@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { cli, define } from "gunshi";
+import { cli, define, isArgsValidationError, isCommandNotFoundError } from "gunshi";
 import { renderHeader } from "gunshi/renderer";
 import { AGENT_HINT } from "./agent-hint.ts";
 import { docsCommand } from "./cli/docs-command.ts";
@@ -205,12 +205,24 @@ const { version } = JSON.parse(await readFile(join(PACKAGE_ROOT, "package.json")
 
 const subCommands = { docs: docsCommand, "font-ls": fontLsCommand };
 
-await cli(protectOptionValues(process.argv.slice(2), Object.keys(subCommands)), command, {
-  name: "mdecho",
-  version,
-  description: "AIが生成したMarkdownを、人間がレビューしやすくするためのCLIツール",
-  subCommands,
-  // font-lsの出力はgrepなどに流す前提なので、ヘッダーでstdoutを汚さない。
-  renderHeader: async (ctx) => (ctx.name === fontLsCommand.name ? "" : await renderHeader(ctx)),
-  fallbackToEntry: true,
-});
+try {
+  await cli(protectOptionValues(process.argv.slice(2), Object.keys(subCommands)), command, {
+    name: "mdecho",
+    version,
+    description: "AIが生成したMarkdownを、人間がレビューしやすくするためのCLIツール",
+    subCommands,
+    // font-lsの出力はgrepなどに流す前提なので、ヘッダーでstdoutを汚さない。
+    // 引数が間違っているときは、エラーメッセージだけを出す。
+    renderHeader: async (ctx) =>
+      ctx.name === fontLsCommand.name || ctx.validationError ? "" : await renderHeader(ctx),
+    fallbackToEntry: true,
+  });
+} catch (error) {
+  // gunshiは引数の間違いを表示したあとで同じエラーを投げ直すので、
+  // ここで受けてスタックトレースを出さないようにする。
+  const isArgumentError =
+    error instanceof AggregateError &&
+    error.errors.every((e) => isArgsValidationError(e) || isCommandNotFoundError(e));
+  if (!isArgumentError) throw error;
+  process.exitCode = 1;
+}
