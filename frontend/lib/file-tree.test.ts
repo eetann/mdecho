@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildFileTree, type FileTreeNode } from "./file-tree.ts";
+import { adjacentFiles, buildFileTree, type FileTreeNode } from "./file-tree.ts";
 import type { EntryFile } from "./types.ts";
 
 function entry(filePath: string): EntryFile {
@@ -77,5 +77,28 @@ describe("buildFileTree", () => {
     const docs = tree[0];
     if (docs?.kind !== "dir") throw new Error("docsがディレクトリになっていない");
     expect(docs.children[0]).toEqual({ kind: "file", name: "a.md", entry: a });
+  });
+});
+
+describe("adjacentFiles", () => {
+  // 一覧はディレクトリを先に出すので、指定の順ではREADME.mdが先でも最後になる
+  const entries = [entry("README.md"), entry("docs/a.md"), entry("docs/b.md")];
+  const paths = (relPath: string) => {
+    const { previous, next } = adjacentFiles(entries, relPath);
+    return [previous?.relPath, next?.relPath];
+  };
+
+  test("一覧の並び順で前後を返し、端の側は返さない", () => {
+    expect(paths("docs/a.md")).toEqual([undefined, "docs/b.md"]);
+    expect(paths("docs/b.md")).toEqual(["docs/a.md", "README.md"]);
+    expect(paths("README.md")).toEqual(["docs/b.md", undefined]);
+  });
+
+  test("1ファイルだけや、一覧に無いファイルでは何も返さない", () => {
+    expect(adjacentFiles([entry("a.md")], "a.md")).toEqual({
+      previous: undefined,
+      next: undefined,
+    });
+    expect(paths("none.md")).toEqual([undefined, undefined]);
   });
 });

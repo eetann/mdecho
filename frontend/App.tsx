@@ -3,6 +3,7 @@ import { MarkdownChangeBanner } from "./components/ChangeBanner.tsx";
 import { CodeCopyButtons } from "./components/CodeCopyButtons.tsx";
 import { CommentLayer } from "./components/CommentLayer.tsx";
 import { FileList } from "./components/FileList.tsx";
+import { FilePager } from "./components/FilePager.tsx";
 import { LineNumberGutter } from "./components/LineNumberGutter.tsx";
 import { LinkChoiceDialog } from "./components/LinkChoiceDialog.tsx";
 import { MarkdownBody } from "./components/MarkdownBody.tsx";
@@ -121,6 +122,7 @@ export function App({
             comments={commentsApi.outdatedComments}
             clearOutdated={commentsApi.clearOutdatedComments}
           />
+          <FilePager entries={entries} relPath={relPath} />
           <TableTools tables={tables} />
           <CodeCopyButtons codeBlocks={codeBlocks} />
           <TaskError error={tasks.error} onClose={tasks.clearError} />

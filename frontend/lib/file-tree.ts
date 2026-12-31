@@ -78,3 +78,17 @@ export function collectFiles(nodes: readonly FileTreeNode[]): EntryFile[] {
     node.kind === "file" ? [node.entry] : collectFiles(node.children),
   );
 }
+
+/**
+ * ファイル一覧の並び順で、表示中のファイルの前後を返す。端のファイルや、
+ * 一覧に無いファイルでは、その側をundefinedにする
+ */
+export function adjacentFiles(
+  entries: readonly EntryFile[],
+  relPath: string,
+): { previous: EntryFile | undefined; next: EntryFile | undefined } {
+  const files = collectFiles(buildFileTree(entries));
+  const index = files.findIndex((entry) => entry.relPath === relPath);
+  if (index < 0) return { previous: undefined, next: undefined };
+  return { previous: files[index - 1], next: files[index + 1] };
+}
