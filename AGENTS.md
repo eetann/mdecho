@@ -11,6 +11,16 @@ Default to using Bun instead of Node.js for development tooling (running scripts
 - Bun automatically loads .env, so don't use dotenv.
 
 
+## ブランチと検証
+
+開発の変更は`dev`に取り込む。`main`は公開した版に合わせておき、公開するときに`dev`から移す。
+
+取り込む前に、次をこの順に通す。サーバーのテストが`dist/client/index.html`を読むので、テストより先にビルドする。
+
+```bash
+bun run lint && bun run format:check && bun run typecheck && bun run build && bun run test
+```
+
 ## ディレクトリ構成
 
 `src/`はドメインごとにディレクトリを切る。フラットに戻さないこと。
