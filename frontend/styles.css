@@ -696,6 +696,7 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-left: 0.25em solid var(--color-error);
+  -webkit-user-select: none;
   user-select: none;
 }
 
