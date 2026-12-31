@@ -87,6 +87,13 @@ export interface ChangedLineRange {
   end: number;
 }
 
+/** src/git/changed-lines.tsのDeletedBlockと対応する */
+export interface DeletedBlock {
+  /** 変更後のファイルで、この行の手前にあった。末尾の削除は行数+1 */
+  line: number;
+  lines: string[];
+}
+
 export interface MdechoInitialData {
   /** src/server/shell.tsのDocKindと対応する。markdown: 本文を表示、html: iframeにHTMLを表示 */
   kind: "markdown" | "html";
@@ -107,6 +114,8 @@ export interface MdechoInitialData {
   settings: MdechoSettings;
   /** `--git`のbaseから追加・変更された行。`--git`でなければ無い */
   changedLines?: ChangedLineRange[];
+  /** `--git`のbaseから削除された行。`--git`でなければ無い */
+  deletions?: DeletedBlock[];
   /** 表示中のファイルの`--git`のbaseからの変わり方。`--git`でなければ無い */
   change?: FileChange;
   /** `--read`で起動したときtrue。指定が無ければ無い */

@@ -1,5 +1,5 @@
 import type { ClipboardConfig, LinkConfig } from "../config/defaults.ts";
-import type { FileChange } from "../git/changed-lines.ts";
+import type { DeletedBlock, FileChange } from "../git/changed-lines.ts";
 import { buildThemeBootScript, type ThemeConfig } from "../styles/theme.ts";
 
 export interface ShellSettings {
@@ -80,6 +80,8 @@ export interface ShellData {
   settings: ShellSettings;
   /** `--git`のbaseから追加・変更された行。`--git`でなければ省略する */
   changedLines?: ChangedLineRange[];
+  /** `--git`のbaseから削除された行。changedLinesと同じく省略しうる */
+  deletions?: DeletedBlock[];
   /** 表示中のファイルの`--git`のbaseからの変わり方。changedLinesと同じく省略しうる */
   change?: FileChange;
   /** `--read`で起動したときtrue。画面で切り替えるまでは読み取りモードで開く */
@@ -126,6 +128,7 @@ export function renderShell(clientTemplate: string, data: ShellData): string {
     entries,
     settings,
     changedLines,
+    deletions,
     change,
     readMode,
     headCss,
@@ -133,7 +136,7 @@ export function renderShell(clientTemplate: string, data: ShellData): string {
   const withData = clientTemplate.replace(
     DATA_SCRIPT_PATTERN,
     (_match, open: string, _oldContent: string, close: string) =>
-      `${open}${toInlineJson({ kind, frameSrc, title, bodyHtml, source, sourceHash, filePath, relPath, entries, settings, changedLines, change, readMode })}${close}`,
+      `${open}${toInlineJson({ kind, frameSrc, title, bodyHtml, source, sourceHash, filePath, relPath, entries, settings, changedLines, deletions, change, readMode })}${close}`,
   );
   const withTitle = withData.replace(
     TITLE_TAG_PATTERN,

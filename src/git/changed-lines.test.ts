@@ -31,6 +31,7 @@ describe("parseDiff", () => {
         { start: 2, end: 2 },
         { start: 6, end: 8 },
       ],
+      deletions: expect.any(Array),
     });
   });
 
@@ -42,6 +43,7 @@ describe("parseDiff", () => {
       added: 3,
       deleted: 0,
       ranges: [{ start: 1, end: 3 }],
+      deletions: [],
     });
   });
 
@@ -51,8 +53,40 @@ describe("parseDiff", () => {
     expect(parseDiff(diff)).toMatchObject({ added: 1, deleted: 1 });
   });
 
+  test("削除された行を、変更後のファイルでの位置と一緒に返す", () => {
+    const diff = [
+      "--- a/a.md",
+      "+++ b/a.md",
+      "@@ -1,2 +0,0 @@",
+      "-先頭1",
+      "-先頭2",
+      "@@ -4 +2 @@",
+      "-変更前",
+      "+変更後",
+      "@@ -6 +3,0 @@",
+      "-",
+      "@@ -9,2 +6,0 @@",
+      "--- 末尾\r",
+      "-",
+      "\\ No newline at end of file",
+    ].join("\n");
+
+    // 空行だけの削除(3行目の後ろ)は出さない
+    expect(parseDiff(diff).deletions).toEqual([
+      { line: 1, lines: ["先頭1", "先頭2"] },
+      { line: 2, lines: ["変更前"] },
+      { line: 7, lines: ["-- 末尾", ""] },
+    ]);
+  });
+
   test("差分が無ければunchanged", () => {
-    expect(parseDiff("")).toEqual({ status: "unchanged", added: 0, deleted: 0, ranges: [] });
+    expect(parseDiff("")).toEqual({
+      status: "unchanged",
+      added: 0,
+      deleted: 0,
+      ranges: [],
+      deletions: [],
+    });
   });
 });
 
@@ -95,6 +129,7 @@ describe("diffFile", () => {
         { start: 2, end: 2 },
         { start: 6, end: 6 },
       ],
+      deletions: [{ line: 2, lines: ["2"] }],
     });
     // @なら未コミットの分だけ
     expect(await diffFile("@", join(repo, "a.md"))).toEqual({
@@ -102,6 +137,7 @@ describe("diffFile", () => {
       added: 1,
       deleted: 0,
       ranges: [{ start: 6, end: 6 }],
+      deletions: [],
     });
   });
 
@@ -111,6 +147,7 @@ describe("diffFile", () => {
       added: 0,
       deleted: 0,
       ranges: [],
+      deletions: [],
     });
   });
 
@@ -122,6 +159,7 @@ describe("diffFile", () => {
       added: 3,
       deleted: 0,
       ranges: [{ start: 1, end: 3 }],
+      deletions: [],
     });
   });
 
@@ -135,6 +173,7 @@ describe("diffFile", () => {
       added: 1,
       deleted: 0,
       ranges: [{ start: 1, end: 1 }],
+      deletions: [],
     });
   });
 });

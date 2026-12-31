@@ -578,7 +578,7 @@ body {
    `of :not(.mdecho-comment-row)`で、useCommentSlotsが行間に差し込む吹き出しの`tr`を
    数から外す。単なる:nth-child(even)だと、コメントを1つ開いた時点でその下の縞が
    すべて反転してしまう。 */
-.markdown-body tbody tr:nth-child(even of :not(.mdecho-comment-row)) {
+.markdown-body tbody tr:nth-child(even of :not(.mdecho-comment-row, .mdecho-deleted)) {
   background: var(--color-base-200);
 }
 
@@ -682,6 +682,52 @@ body {
   display: block;
   padding: 0;
   background: transparent;
+}
+
+/* `--git`のbaseから削除された行(lib/deleted-lines.ts)。今のファイルに無いので、原文のまま出す。
+   選択できないようにして、本文の引用やコピーに混ざらないようにする。 */
+.markdown-body .mdecho-deleted-text {
+  display: block;
+  padding: 0.1em 0.5em;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  font-weight: normal;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 0.25em solid var(--color-error);
+  user-select: none;
+}
+
+/* color-mixは1ルールに1つだけ書く(styles.test.ts) */
+.markdown-body .mdecho-deleted .mdecho-deleted-text,
+.markdown-body .mdecho-deleted.mdecho-deleted-text {
+  color: color-mix(in oklab, var(--color-error) 40%, var(--color-base-content));
+}
+
+.markdown-body .mdecho-deleted-text {
+  background: color-mix(in oklab, var(--color-error) 15%, var(--color-base-100));
+}
+
+.markdown-body li.mdecho-deleted {
+  list-style: none;
+  /* 番号付きリストの続きの番号をずらさない */
+  counter-increment: list-item 0;
+}
+
+.markdown-body tr.mdecho-deleted > td {
+  padding: 0;
+}
+
+/* コードブロックの中は、コードと同じ大きさと折り返しに揃える */
+.markdown-body pre .mdecho-deleted-text {
+  font-size: 1em;
+  white-space: inherit;
+  overflow-wrap: normal;
+}
+
+[data-mdecho-hide-deleted] .markdown-body .mdecho-deleted {
+  display: none;
 }
 
 .markdown-body pre .line {

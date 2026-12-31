@@ -365,6 +365,7 @@ export async function startServer(
         relPath: doc.relPath,
         entries: await buildShellEntries(),
         changedLines: diff?.ranges,
+        deletions: diff?.deletions,
         change: diff && toChange(diff),
         readMode,
         headCss,

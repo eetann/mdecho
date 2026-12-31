@@ -5,6 +5,7 @@ import { useCommentMarks } from "../hooks/useCommentMarks.ts";
 import { useCursorLine } from "../hooks/useCursorLine.tsx";
 import { CODE_EVENT, isClippedAway } from "../lib/code-block.ts";
 import { findChangedMarks } from "../lib/changed-marks.ts";
+import { DELETED_SELECTOR } from "../lib/deleted-lines.ts";
 import { isFoldedAway } from "../lib/section-fold.ts";
 import type { ChangedLineRange, Comment } from "../lib/types.ts";
 
@@ -38,7 +39,7 @@ function measureFirstLineCenter(target: Element): number | null {
   const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
       // Mermaidの図の中の文字は図の途中にあるので、行の頭の目安にならない
-      node.textContent?.trim() && !node.parentElement?.closest("svg")
+      node.textContent?.trim() && !node.parentElement?.closest(`svg,${DELETED_SELECTOR}`)
         ? NodeFilter.FILTER_ACCEPT
         : NodeFilter.FILTER_REJECT,
   });

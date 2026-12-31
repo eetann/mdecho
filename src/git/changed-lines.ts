@@ -23,9 +23,18 @@ export interface FileChange {
   deleted: number;
 }
 
+/** 削除された(書き換えの場合は変更前の)行のまとまり */
+export interface DeletedBlock {
+  /** 変更後のファイルで、この行の手前にあった。末尾の削除は行数+1 */
+  line: number;
+  lines: string[];
+}
+
 export interface FileDiff extends FileChange {
   /** 変更後のファイルで追加・変更された行範囲。新規ファイルなら全行 */
   ranges: LineRange[];
+  /** 削除された行。位置の順 */
+  deletions: DeletedBlock[];
 }
 
 // `@@ -12,3 +12,5 @@`の`+12,5`の部分。件数が1のときは`,5`が省略される。
@@ -34,6 +43,12 @@ const HUNK_HEADER_PATTERN = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 /** `git diff -U0`の出力から、変更後のファイルで追加・変更された行範囲と行数を取り出す */
 export function parseDiff(diff: string): FileDiff {
   const ranges: LineRange[] = [];
+  const deletions: DeletedBlock[] = [];
+  let block: DeletedBlock = { line: 1, lines: [] };
+  // 空行だけの削除は、中身の無い赤い帯になるだけなので出さない
+  const flush = () => {
+    if (block.lines.some((text) => text.trim() !== "")) deletions.push(block);
+  };
   let isNew = false;
   let inHunk = false;
   let added = 0;
@@ -46,6 +61,9 @@ export function parseDiff(diff: string): FileDiff {
       const count = match[2] === undefined ? 1 : Number(match[2]);
       // 件数0は削除だけのhunk。変更後のファイルには対応する行が無い。
       if (count > 0) ranges.push({ start, end: start + count - 1 });
+      flush();
+      // 件数0のhunkの開始行は、削除された位置の直前の行を指す
+      block = { line: count > 0 ? start : start + 1, lines: [] };
       continue;
     }
     // hunkより前はヘッダー。`--- a/...`や`+++ b/...`を行数に数えないようにする。
@@ -54,10 +72,14 @@ export function parseDiff(diff: string): FileDiff {
       continue;
     }
     if (line.startsWith("+")) added += 1;
-    else if (line.startsWith("-")) deleted += 1;
+    else if (line.startsWith("-")) {
+      deleted += 1;
+      block.lines.push(line.slice(1).replace(/\r$/, ""));
+    }
   }
+  flush();
   const status: FileChangeStatus = isNew ? "added" : diff.trim() === "" ? "unchanged" : "modified";
-  return { status, added, deleted, ranges };
+  return { status, added, deleted, ranges, deletions };
 }
 
 /** ファイルの行数。末尾の改行の後ろは行として数えない */
@@ -91,5 +113,6 @@ export async function diffFile(base: string, absPath: string): Promise<FileDiff>
     added: lineCount,
     deleted: 0,
     ranges: lineCount === 0 ? [] : [{ start: 1, end: lineCount }],
+    deletions: [],
   };
 }

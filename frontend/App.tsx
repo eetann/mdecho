@@ -22,11 +22,18 @@ import { CursorLineProvider } from "./hooks/useCursorLine.tsx";
 import { useLiveReload } from "./hooks/useLiveReload.ts";
 import { useMermaid } from "./hooks/useMermaid.ts";
 import { useReadMode } from "./hooks/useReadMode.ts";
+import { useShowDeleted } from "./hooks/useShowDeleted.ts";
 import { useSettings } from "./hooks/useSettings.ts";
 import { useSidebar } from "./hooks/useSidebar.ts";
 import { useTableTools } from "./hooks/useTableTools.ts";
 import { useTaskCheckboxes } from "./hooks/useTaskCheckboxes.ts";
-import type { ChangedLineRange, EntryFile, FileChange, MdechoSettings } from "./lib/types.ts";
+import type {
+  ChangedLineRange,
+  DeletedBlock,
+  EntryFile,
+  FileChange,
+  MdechoSettings,
+} from "./lib/types.ts";
 
 /** 目次に載る見出しがあるか。無ければサイドバーに出すものが無い */
 const HEADING_PATTERN = /<h[1-6][\s>]/;
@@ -40,6 +47,7 @@ export function App({
   entries,
   settings,
   changedLines,
+  deletions,
   change,
   cliReadMode,
 }: {
@@ -51,6 +59,7 @@ export function App({
   entries: EntryFile[];
   settings: MdechoSettings;
   changedLines: ChangedLineRange[];
+  deletions: readonly DeletedBlock[];
   /** 表示中のファイルの`--git`のbaseからの変わり方。`--git`でなければ無い */
   change: FileChange | undefined;
   /** `--read`で起動したか。まだ画面で切り替えていなければ、これで読み取りモードを始める */
@@ -68,6 +77,7 @@ export function App({
   const codeBlocks = useCodeBlocks(markdownBodyRef, bodyHtml, relPath);
   const settingsApi = useSettings(settings);
   const { readMode, toggleReadMode } = useReadMode(cliReadMode);
+  const { showDeleted, toggleShowDeleted } = useShowDeleted();
   const sidebar = useSidebar(entries.length > 1 || HEADING_PATTERN.test(bodyHtml));
   // 図の色はmermaid側のテーマが持っているので、本文の配色に合わせて描き直す
   useMermaid(markdownBodyRef, bodyHtml, settingsApi.resolvedTheme);
@@ -84,14 +94,20 @@ export function App({
   };
 
   return (
-    <CursorLineProvider markdownBodyRef={markdownBodyRef} relPath={relPath}>
+    <CursorLineProvider markdownBodyRef={markdownBodyRef} relPath={relPath} deletions={deletions}>
       {/* サイドバーは fixed なので場所を取らない。その分の幅をここで空け、残った幅の中で
           本文を中央寄せして左右の余白を揃える(余白の取り方はstyles.css)。 */}
-      <div className="mdecho-layout">
+      <div className="mdecho-layout" data-mdecho-hide-deleted={showDeleted ? undefined : ""}>
         {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} />}
         <div className="mdecho-page mx-auto w-full max-w-[var(--mdecho-content-width)] p-8 max-md:px-3">
           {change ? (
-            <MarkdownChangeBanner change={change} changedLines={changedLines} />
+            <MarkdownChangeBanner
+              change={change}
+              changedLines={changedLines}
+              deletedToggle={
+                deletions.length > 0 ? { shown: showDeleted, toggle: toggleShowDeleted } : undefined
+              }
+            />
           ) : (
             <LoadedAt className="mb-4 text-right" />
           )}

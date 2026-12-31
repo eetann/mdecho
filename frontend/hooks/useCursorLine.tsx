@@ -14,6 +14,7 @@ import { CODE_EVENT, isClippedAway, revealClipped, setupCodeBlocks } from "../li
 import { comparePriority } from "../lib/cursor-priority.ts";
 import { findRestoreIndex, formatCursorKey, parseCursorKey } from "../lib/cursor-restore.ts";
 import { clampToCursorScope, findCursorScope } from "../lib/cursor-scope.ts";
+import { DELETED_SELECTOR, setupDeletedLines } from "../lib/deleted-lines.ts";
 import { isInteractiveTarget } from "../lib/interactive-target.ts";
 import { computeLineParts, groupIndexAt, positionOfGroupIndex } from "../lib/line-group.ts";
 import { getOpenTableModal, isDialogOpen } from "../lib/modal.ts";
@@ -25,6 +26,7 @@ import {
   visibleStandIn,
 } from "../lib/section-fold.ts";
 import { excludeLinesCoveredBySentences } from "../lib/sentence-cover.ts";
+import type { DeletedBlock } from "../lib/types.ts";
 import { useScrollRestore } from "./useScrollRestore.ts";
 
 const CANDIDATE_SELECTOR =
@@ -138,11 +140,14 @@ function collectTargets(root: Element): Element[] {
 export function CursorLineProvider({
   markdownBodyRef,
   relPath,
+  deletions,
   children,
 }: {
   markdownBodyRef: RefObject<HTMLElement | null>;
   /** Markdownのあるディレクトリを起点にした、表示中ファイルの相対パス(保存キーに使う) */
   relPath: string;
+  /** `--git`のbaseから削除され、本文に差し込む行 */
+  deletions: readonly DeletedBlock[];
   children: ReactNode;
 }) {
   const [targets, setTargets] = useState<Element[]>([]);
@@ -217,6 +222,8 @@ export function CursorLineProvider({
 
     // カーソルとスクロール位置の復元が畳んだ後の高さで行われるよう、集める前に畳んでおく
     setupSections(root, relPath);
+    // 差し込むと高さが変わるので、これもコードブロックの高さ制限やスクロール位置の復元より前に済ませる
+    setupDeletedLines(root, deletions);
     setupCodeBlocks(root, relPath);
     const collected = collectTargets(root);
     targetsRef.current = collected;
@@ -309,7 +316,7 @@ export function CursorLineProvider({
       document.removeEventListener(CODE_EVENT, handleCodeChange);
       window.removeEventListener("hashchange", handleHashChange);
     };
-  }, [markdownBodyRef, relPath, setCursor, moveCursor]);
+  }, [markdownBodyRef, relPath, deletions, setCursor, moveCursor]);
 
   // targetsが揃ってから動くよう、上のeffectより後に置く。カーソルの復元が寄せたスクロールを、
   // このフックが読んでいた位置へ置き直す。
@@ -336,7 +343,8 @@ export function CursorLineProvider({
     return groupIndexAt(lines, position);
   }, []);
   const getTargetForElement = useCallback((el: Element | null) => {
-    if (!el) return null;
+    // 削除された行は今のファイルに無いので、コメントの対象にしない(親の行にもしない)
+    if (!el || el.closest(DELETED_SELECTOR)) return null;
     const container = el.closest(CANDIDATE_SELECTOR);
     if (!container) return null;
     if (targetsRef.current.includes(container)) return container;

@@ -46,6 +46,7 @@ createRoot(rootEl).render(
       entries={data.entries}
       settings={data.settings}
       changedLines={data.changedLines ?? []}
+      deletions={data.deletions ?? []}
       change={data.change}
       cliReadMode={data.readMode ?? false}
     />

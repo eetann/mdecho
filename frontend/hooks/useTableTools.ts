@@ -137,8 +137,10 @@ function measureNaturalWidths(parts: TableParts, fontSize: string): Measurement 
     fontSize: table.style.fontSize,
     colWidths: cols.map((col) => col.style.width),
   };
-  // colspanを持つコメント行は測定を歪めるため、測っている間だけ隠す
-  const commentRows = Array.from(table.querySelectorAll<HTMLElement>(".mdecho-comment-row"));
+  // colspanを持つコメント行と削除行は測定を歪めるため、測っている間だけ隠す
+  const commentRows = Array.from(
+    table.querySelectorAll<HTMLElement>(".mdecho-comment-row, tr.mdecho-deleted"),
+  );
   const previousRowDisplay = commentRows.map((row) => row.style.display);
 
   for (const col of cols) col.style.width = "";

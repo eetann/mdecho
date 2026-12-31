@@ -19,7 +19,7 @@ export function formatChangeSummary(change: FileChange, changeCount: number): st
       return `新規ファイル(${change.added}行)`;
     case "modified": {
       const lines = `+${change.added} −${change.deleted}行`;
-      // 削除だけの変更は本文に印を付けられないので、か所数を出さずに削除だけだと伝える
+      // 削除だけの変更はガターに印が無いので、か所数を出さずに削除だけだと伝える
       return changeCount === 0 ? `${lines}(削除のみ)` : `${lines}・変更${changeCount}か所`;
     }
     case "unchanged":
