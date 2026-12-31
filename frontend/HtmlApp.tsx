@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { ChangeBanner } from "./components/ChangeBanner.tsx";
 import { FileList } from "./components/FileList.tsx";
 import { HtmlCommentColumn } from "./components/HtmlCommentColumn.tsx";
+import { LoadedAt } from "./components/LoadedAt.tsx";
 import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { QuoteButton } from "./components/QuoteButton.tsx";
 import { SettingsDialog } from "./components/SettingsDialog.tsx";
@@ -105,10 +106,12 @@ export function HtmlApp({
     <>
       <div className="mdecho-layout mdecho-html-layout flex h-screen flex-col">
         {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} fullWidth />}
-        {change && (
+        {change ? (
           <div className="px-3 pt-3">
             <ChangeBanner change={change} changeCount={changedLines.length} />
           </div>
+        ) : (
+          <LoadedAt className="border-b border-base-300 px-3 py-1 text-right" />
         )}
         <div className="flex min-h-0 flex-1">
           <iframe

@@ -6,6 +6,7 @@ import { FileList } from "./components/FileList.tsx";
 import { FilePager } from "./components/FilePager.tsx";
 import { LineNumberGutter } from "./components/LineNumberGutter.tsx";
 import { LinkChoiceDialog } from "./components/LinkChoiceDialog.tsx";
+import { LoadedAt } from "./components/LoadedAt.tsx";
 import { MarkdownBody } from "./components/MarkdownBody.tsx";
 import { OutdatedComments } from "./components/OutdatedComments.tsx";
 import { TableOfContents } from "./components/TableOfContents.tsx";
@@ -89,7 +90,11 @@ export function App({
       <div className="mdecho-layout">
         {!sidebar.docked && <Toolbar {...toolbarProps} toggleSidebar={sidebar.toggle} />}
         <div className="mdecho-page mx-auto w-full max-w-[var(--mdecho-content-width)] p-8 max-md:px-3">
-          {change && <MarkdownChangeBanner change={change} changedLines={changedLines} />}
+          {change ? (
+            <MarkdownChangeBanner change={change} changedLines={changedLines} />
+          ) : (
+            <LoadedAt className="mb-4 text-right" />
+          )}
           <div className="mdecho-content mb-1 flex">
             <LineNumberGutter
               markdownBodyRef={markdownBodyRef}

@@ -130,7 +130,7 @@ describe("--gitで開いたHTML", () => {
     test(`本文と、変わり方の一行が出る(${path})`, async () => {
       await open(WIDE, path);
       await page.frameLocator(".mdecho-html-frame").locator("p").first().waitFor();
-      expect(await page.locator(".mdecho-change-banner").textContent()).toBe(summary);
+      expect(await page.locator(".mdecho-change-summary").textContent()).toBe(summary);
     });
   }
 });

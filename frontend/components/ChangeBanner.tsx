@@ -1,4 +1,5 @@
 import { FileCheck, FileDiff, FilePlus } from "lucide-react";
+import { LoadedAt } from "./LoadedAt.tsx";
 import { formatChangeSummary } from "../lib/change-label.ts";
 import { useChangedMarks } from "../hooks/useChangeNavigation.ts";
 import type { ChangedLineRange, FileChange } from "../lib/types.ts";
@@ -26,10 +27,11 @@ export function ChangeBanner({
   const Icon = ICONS[change.status];
   return (
     <div
-      className={`mdecho-change-banner mb-4 flex items-center gap-2 rounded-box border px-3 py-1.5 text-sm ${TONES[change.status]}`}
+      className={`mdecho-change-banner mb-4 flex flex-wrap items-center gap-x-2 rounded-box border px-3 py-1.5 text-sm ${TONES[change.status]}`}
     >
       <Icon className="size-[1.1em] shrink-0 text-base-content/70" aria-hidden="true" />
-      <span>{formatChangeSummary(change, changeCount)}</span>
+      <span className="mdecho-change-summary">{formatChangeSummary(change, changeCount)}</span>
+      <LoadedAt className="ml-auto" />
     </div>
   );
 }
