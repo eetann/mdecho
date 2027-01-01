@@ -88,7 +88,7 @@ function CodeExpandButton({ handle }: { handle: CodeBlockHandle }) {
       {...KEEP_KEYS_ON_BODY}
       onClick={handle.toggleExpanded}
     >
-      {handle.clipped ? `全体を開く(${handle.lineCount}行${comments})` : "高さを制限する"}
+      {handle.clipped ? `全体を開く(${handle.lineCount}行${comments})` : "折りたたむ"}
     </button>
   );
 }
